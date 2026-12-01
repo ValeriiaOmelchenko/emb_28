@@ -23,8 +23,8 @@
 #include "practice.h"
 
 #define ITERATIONS  UINT32_C(1000000)  // десятки мс роботи: задачі гарантовано перетинаються
-#define TASK_A_CORE 0
-#define TASK_B_CORE 1                  // експеримент: постав 0 - обидві задачі на одному ядрі
+#define TASK_A_CORE ((BaseType_t)0)
+#define TASK_B_CORE ((BaseType_t)1)    // експеримент: постав ((BaseType_t)0) - обидві задачі на одному ядрі
 // Пріоритет як у app_main (1): створена задача не витісняє app_main, і та встигає
 // створити обидві. А якщо обидві на одному ядрі - вони ділять його по черзі кожен тік.
 #define PRIO_WORKER ((UBaseType_t)1)

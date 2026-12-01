@@ -29,7 +29,7 @@
 #define BUTTON_PIN      GPIO_NUM_0
 #define QUEUE_LENGTH    ((UBaseType_t)4)
 #define RELEASE_POLL    pdMS_TO_TICKS(10)  // як часто дивимось на кнопку після натискання
-#define RELEASE_SAMPLES 5                  // 5 x 10 мс = 50 мс стабільно відпущена
+#define RELEASE_SAMPLES UINT8_C(5)         // 5 x 10 мс = 50 мс стабільно відпущена
 #define PRIO_BUTTON     ((UBaseType_t)2)
 
 static const char *TAG = "step3_isr";

@@ -4,7 +4,7 @@
 #include "driver/gpio.h"
 #include "esp_log.h"
 
-#define BLINK_GPIO 0
+#define BLINK_GPIO GPIO_NUM_0
 
 static const char *TAG = "SCHEDULER_TEST";
 

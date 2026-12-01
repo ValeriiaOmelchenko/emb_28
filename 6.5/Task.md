@@ -20,3 +20,4 @@
 ## Матеріали
 
 - Практика з уроку: [`6_5_Practice/`](6_5_Practice/) - race condition, mutex, deadlock, бінарний і лічильний семафори, priority inversion, task notification
+- Еталон рішення: [`6_5_Reference/`](6_5_Reference/)
