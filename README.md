@@ -28,6 +28,6 @@
 | 6.5 | Mutex, семафори, deadlock | [Task](6.5/Task.md) | [6_5_Practice](6.5/6_5_Practice/) | [6_5_Reference](6.5/6_5_Reference/) |
 | 6.6 | Енергозбереження: light sleep і deep sleep | [Task](6.6/Task.md) | [6_6_Practice](6.6/6_6_Practice/) | - |
 | 6.7 | Heap, динамічна памʼять і рефакторинг | [Task](6.7/Task.md) | [6_7_Practice](6.7/6_7_Practice/) | - |
-| 6.mini | Мініпроєкт: шлюз біолабораторії | [Task](6.mini/Task.md), [додатковий варіант](6.mini/Extra_Task.md) | - | - |
+| 6.mini | Мініпроєкт: шлюз біолабораторії | [Task](6.mini/Task.md), [додатковий варіант](6.mini/Extra_Task.md) | - | [6_mini_Reference](6.mini/6_mini_Reference/) |
 | STM32 | Знайомство з STM32: CubeIDE, прошивка, UART | - | [stm32_entry](stm32/stm32_entry/) | - |
 | STM32 | FreeRTOS на STM32: усі теми модуля 6 | - | [module6_freertos](stm32/module6_freertos/) | - |
