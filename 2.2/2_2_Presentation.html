@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Урок 2.2 - Як підключити потужне навантаження</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #1a2129; --line: #2c3742; --text: #e6edf3; --muted: #8b98a5;
+    --accent: #4fb3ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --cur: #ffd33d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .slide { display: none; position: absolute; inset: 0 0 48px 0; padding: 32px 56px; overflow: auto; }
+  .slide.active { display: block; }
+  h1 { font-size: 44px; margin: 0 0 12px; font-weight: 600; }
+  h2 { font-size: 30px; margin: 0 0 16px; font-weight: 600; color: var(--accent); }
+  h3 { font-size: 20px; margin: 16px 0 8px; font-weight: 600; }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+  .ctrl { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; margin: 8px 0; }
+  .ctrl output { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, button { background: #222c36; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #001; border-color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .big { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 15px; border: 1px solid currentColor; }
+  .kv b { font-weight: 500; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+  .bar { height: 22px; background: #222c36; border-radius: 5px; overflow: hidden; position: relative; }
+  .bar > div { height: 100%; transition: width .2s, background .2s; }
+  .bar .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
+  svg text { fill: var(--text); font: 14px system-ui, sans-serif; }
+  .wire { stroke: #6e7b88; stroke-width: 3; fill: none; }
+  .wire.live { stroke: var(--cur); stroke-dasharray: 8 6; animation: flow .6s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  canvas { width: 100%; background: #0b1015; border: 1px solid var(--line); border-radius: 8px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: #0b1015; border-top: 1px solid var(--line); }
+  nav .progress { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  nav .progress div { height: 100%; background: var(--accent); transition: width .2s; }
+  nav span { color: var(--muted); font-size: 15px; min-width: 70px; text-align: right; }
+  .note { border-left: 3px solid var(--warn); padding: 6px 14px; background: #2a2414; border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .lead { font-size: 22px; color: var(--muted); max-width: 900px; }
+  ul { margin: 6px 0; padding-left: 22px; } li { margin: 4px 0; }
+  code { background: #222c36; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide">
+  <div style="margin-top:10vh">
+    <p class="muted">Embedded курс · Модуль 2 · Урок 2.2</p>
+    <h1>Як підключити потужне навантаження</h1>
+    <p class="lead">Транзистор, MOSFET, реле. NPN і PNP. Падіння напруги на ключі. Індуктивність і струм, який вбиває транзистор без flyback-діода.</p>
+    <p class="muted" style="margin-top:40px">← → або пробіл - гортати · клавіша F - на весь екран</p>
+  </div>
+</section>
+
+<!-- 2 GPIO -->
+<section class="slide">
+  <h2>Чому мотор не можна підключити прямо до піна</h2>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h3>Активні і пасивні</h3>
+        <ul>
+          <li>Пасивні: резистор, конденсатор, котушка, діод - обмежують, накопичують, розсіюють.</li>
+          <li>Активні: транзистор, MCU - малим сигналом керують великим потоком енергії.</li>
+          <li>Активні - «крани», пасивні - «труби і баки».</li>
+        </ul>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Пін ESP32-S3</h3>
+        <ul>
+          <li>за замовчуванням ~20 мА (<code>GPIO_DRIVE_CAP_2</code>)</li>
+          <li>максимум ~40 мА на вихід у HIGH (<code>GPIO_DRIVE_CAP_3</code>), на вхід у LOW ~28 мА - межа, не робоча точка</li>
+          <li>пін передає сигнал, а не енергію</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Що просить навантаження</h3>
+      <div class="ctrl"><label>Навантаження</label>
+        <select id="gp_load">
+          <option value="10">Світлодіод (10 мА)</option>
+          <option value="20">Яскравий світлодіод (20 мА)</option>
+          <option value="75">Котушка реле 5 В (~75 мА)</option>
+          <option value="250">Маленький мотор, робота (250 мА)</option>
+          <option value="1200" selected>Маленький мотор, старт (1,2 А)</option>
+          <option value="2000">Помпа / LED-стрічка (2 А)</option>
+        </select><span></span></div>
+      <p class="muted" style="margin:14px 0 4px">Струм у масштабі (червона риска - 40 мА, межа піна)</p>
+      <div class="bar"><div id="gp_bar"></div><div class="mark" id="gp_mark"></div></div>
+      <p class="big" id="gp_txt" style="margin-top:14px"></p>
+      <p id="gp_verdict"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 BJT key -->
+<section class="slide">
+  <h2>Біполярний транзистор як ключ: насичення чи ні?</h2>
+  <div class="grid">
+    <div>
+      <svg viewBox="0 0 420 330" width="100%">
+        <text x="250" y="22">+5 В навантаження</text>
+        <path class="wire" id="bj_w1" d="M300 30 V70"/>
+        <rect x="270" y="70" width="60" height="50" rx="6" fill="#222c36" stroke="#6e7b88"/>
+        <text x="282" y="100">Load</text>
+        <path class="wire" id="bj_w2" d="M300 120 V170"/>
+        <circle cx="300" cy="200" r="34" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <path class="wire" d="M290 185 V215" style="stroke-width:4"/>
+        <path class="wire" id="bj_w3" d="M300 170 L290 190 M290 210 L300 230"/>
+        <polygon points="299,228 299,218 291,222" fill="#6e7b88"/>
+        <text x="340" y="185">C</text><text x="340" y="230">E</text>
+        <path class="wire" id="bj_w4" d="M300 230 V290"/>
+        <path d="M288 290 H312 L300 304 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <path class="wire" id="bj_wb" d="M60 200 H150 M210 200 H290"/>
+        <rect x="150" y="190" width="60" height="20" fill="#222c36" stroke="#6e7b88"/>
+        <text x="158" y="182" id="bj_rlab">1 кОм</text>
+        <text x="20" y="195">GPIO</text><text x="20" y="215">3,3 В</text>
+        <text x="225" y="232">B</text>
+        <text x="10" y="270" class="muted" id="bj_temp"></text>
+      </svg>
+    </div>
+    <div class="card">
+      <div class="ctrl"><label>Струм навантаження Ic</label><input type="range" id="bj_ic" min="10" max="800" step="5" value="500"><output id="bj_ic_o"></output></div>
+      <div class="ctrl"><label>Резистор бази Rb</label><input type="range" id="bj_rb" min="0" max="11" step="1" value="6"><output id="bj_rb_o"></output></div>
+      <div class="ctrl"><label>β (hFE) цього екземпляра</label><input type="range" id="bj_beta" min="40" max="300" step="5" value="100"><output id="bj_beta_o"></output></div>
+      <div class="kv" style="margin-top:12px">
+        <span>Струм бази Ib = (3,3 - 0,7) / Rb</span><b id="bj_ib"></b>
+        <span>Максимум колектора β · Ib</span><b id="bj_max"></b>
+        <span>Примусовий β = Ic / Ib (для насичення ≤ 10-20)</span><b id="bj_forced"></b>
+        <span>Падіння на транзисторі Vce</span><b id="bj_vce"></b>
+        <span>Тепло P = Vce · I (реальний струм)</span><b id="bj_p"></b>
+        <span>Кристал Tj (TO-92, 200 °C/Вт, 25 °C)</span><b id="bj_tj"></b>
+      </div>
+      <p class="big" id="bj_state" style="margin-top:12px"></p>
+      <p class="muted" id="bj_hint"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 NPN PNP -->
+<section class="slide">
+  <h2>NPN проти PNP: low-side і high-side</h2>
+  <div class="ctrl" style="grid-template-columns:200px 260px 200px 260px">
+    <label>GPIO</label>
+    <div><button id="np_low">LOW (0 В)</button> <button id="np_high">HIGH (3,3 В)</button></div>
+    <label>Живлення навантаження</label>
+    <select id="np_vs"><option value="3.3">3,3 В</option><option value="5" selected>5 В</option><option value="12">12 В</option></select>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>NPN, low-side (емітер на GND)</h3>
+      <svg viewBox="0 0 360 250" width="100%" style="max-height:300px">
+        <text x="200" y="20" class="vs-lab">+5 В</text>
+        <path class="wire" id="n_w1" d="M220 28 V60 M220 110 V140 M220 200 V230"/>
+        <rect x="190" y="60" width="60" height="50" rx="6" fill="#222c36" stroke="#6e7b88"/><text x="202" y="90">Load</text>
+        <circle cx="220" cy="170" r="30" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <path class="wire" id="n_w2" d="M220 140 L212 158 M212 182 L220 200"/>
+        <path class="wire" d="M212 155 V185" style="stroke-width:4"/>
+        <path class="wire" id="n_wb" d="M70 170 H110 M150 170 H212"/>
+        <rect x="110" y="162" width="40" height="16" fill="#222c36" stroke="#6e7b88"/><text x="118" y="155">Rb</text>
+        <polygon points="219,198 219.5,185.8 209.5,190.2" fill="#6e7b88"/>
+        <text x="10" y="175">GPIO</text><path d="M208 230 H232 L220 244 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <text x="10" y="228" id="n_vbe" class="muted"></text>
+      </svg>
+      <p id="n_res" class="big"></p>
+      <p class="muted">Відкривається, коли база вище за емітер на ~0,7 В. Емітер на тій самій землі, що й ESP32, тож 3,3 В вистачає за будь-якої напруги навантаження.</p>
+    </div>
+    <div class="card">
+      <h3>PNP, high-side (емітер на +V)</h3>
+      <svg viewBox="0 0 360 250" width="100%" style="max-height:300px">
+        <text x="200" y="20" class="vs-lab">+5 В</text>
+        <path class="wire" id="p_w1" d="M220 28 V60 M220 110 V140 M220 190 V230"/>
+        <circle cx="220" cy="85" r="30" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <path class="wire" id="p_w2" d="M220 55 L212 72 M212 98 L220 115"/>
+        <path class="wire" d="M212 70 V100" style="stroke-width:4"/>
+        <path class="wire" id="p_wb" d="M70 85 H110 M150 85 H212"/>
+        <rect x="110" y="77" width="40" height="16" fill="#222c36" stroke="#6e7b88"/><text x="118" y="70">Rb</text>
+        <polygon points="213.5,69 223.2,61.3 213.2,56.7" fill="#6e7b88"/>
+        <rect x="190" y="140" width="60" height="50" rx="6" fill="#222c36" stroke="#6e7b88"/><text x="202" y="170">Load</text>
+        <text x="10" y="90">GPIO</text><path d="M208 230 H232 L220 244 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <text x="10" y="132" id="p_veb" class="muted"></text>
+      </svg>
+      <p id="p_res" class="big"></p>
+      <p class="muted">Відкривається, коли база нижче за емітер на ~0,7 В. Щоб закрити, на базі має бути майже +V.</p>
+    </div>
+  </div>
+  <div class="note" id="np_note">Пастка: PNP на 5 В з HIGH = 3,3 В не закривається. Між емітером (+5 В) і піном 1,7 В: перехід емітер-база бере свої ~0,7 В, решта падає на Rb, і струм бази тече. До того ж через базу пін тягнеться до +5 В, а GPIO ESP32-S3 не розраховані на 5 В. Рішення - малий NPN керує базою PNP. З модулями реле, у яких вхід активний LOW і живиться від 5 В, може бути те саме - дивимось схему свого модуля.</div>
+</section>
+
+<!-- 5 BJT vs MOSFET -->
+<section class="slide">
+  <h2>Біполярний транзистор проти MOSFET</h2>
+  <div class="grid">
+    <div>
+      <table>
+        <tr><th></th><th>BJT (2N2222)</th><th>MOSFET (AO3400A)</th></tr>
+        <tr><td>Керується</td><td>струмом бази, постійно</td><td>напругою затвора, струм лише при перемиканні</td></tr>
+        <tr><td>Втрати відкритого</td><td>P = Vce(sat) · I</td><td>P = I² · Rds(on)</td></tr>
+        <tr><td>Струм</td><td>до ~0,5 А (з піна реально ~0,1 А)</td><td>AO3400A - 5,7 А, у TO-220 - десятки А</td></tr>
+        <tr><td>Від 3,3 В</td><td>так, з розрахованим Rb</td><td>лише якщо Rds(on) гарантований при Vgs ≤ 2,5 В. «Logic-level» (Rds(on) при 4,5-5 В, як IRLZ44N) для 3,3 В замало</td></tr>
+        <tr><td>Деталі</td><td>резистор бази</td><td>47-220 Ом у затвор, 10-100 кОм затвор→GND</td></tr>
+      </table>
+      <div class="note">Vgs(th) - це напруга, при якій MOSFET ледь починає проводити (~250 мкА), а не напруга, при якій він відкритий. Дивимось Rds(on) при конкретній Vgs у datasheet.</div>
+      <p class="muted">Body diode усередині MOSFET не замінює flyback-діод: він стоїть між стоком і витоком, а не паралельно котушці.</p>
+    </div>
+    <div class="card">
+      <h3>Rds(on) від напруги на затворі (струм 1 А)</h3>
+      <div class="ctrl"><label>Vgs (напруга з піна)</label><input type="range" id="mf_vgs" min="0" max="10" step="0.1" value="3.3"><output id="mf_vgs_o"></output></div>
+      <canvas id="mf_cv" width="640" height="300"></canvas>
+      <div class="kv" id="mf_kv" style="margin-top:10px"></div>
+      <p class="muted" style="font-size:14px">Криві - спрощена модель, точки взято з datasheet (AO3400A: 48 мОм при 2,5 В; IRLZ44N: 35 мОм при 4 В; IRFZ44N: Vgs(th) 2-4 В, Rds(on) лише при 10 В). Vgs(th) має розкид між екземплярами (AO3400A 0,65-1,45 В, IRLZ44N 1-2 В).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5a Типова схема MOSFET -->
+<section class="slide">
+  <h2>Типова схема: N-MOSFET на low-side</h2>
+  <div class="grid">
+    <div>
+      <svg viewBox="0 0 560 440" width="100%">
+        <text x="120" y="28">+12 В (окреме живлення навантаження)</text>
+        <path class="wire" d="M120 40 H480"/>
+        <!-- мотор -->
+        <path class="wire" id="mo_p1a" d="M340 40 V70"/>
+        <path class="wire" id="mo_p1b" d="M340 70 V102"/>
+        <circle cx="340" cy="130" r="28" fill="#222c36" stroke="#6e7b88" stroke-width="2"/>
+        <text x="333" y="136">M</text>
+        <path class="wire" id="mo_p2a" d="M340 158 V200"/>
+        <path class="wire" id="mo_p2b" d="M340 200 V252 H318"/>
+        <!-- flyback-діод, катод до +V -->
+        <path class="wire" id="mo_d" d="M340 70 H260 V102 M260 124 V200 H340"/>
+        <path d="M248 124 L272 124 L260 104 Z" fill="#6e7b88"/>
+        <path d="M246 102 H274" stroke="#6e7b88" stroke-width="3"/>
+        <text x="168" y="112">D1</text><text x="150" y="130" class="muted">1N5819</text>
+        <circle cx="340" cy="70" r="4" fill="#6e7b88"/><circle cx="340" cy="200" r="4" fill="#6e7b88"/>
+        <!-- MOSFET -->
+        <path d="M306 250 V290" stroke="#6e7b88" stroke-width="3"/>
+        <path d="M318 246 V258 M318 264 V276 M318 282 V294" stroke="#6e7b88" stroke-width="3"/>
+        <path class="wire" d="M318 270 H340 V288"/>
+        <polygon points="320,270 330,265 330,275" fill="#6e7b88"/>
+        <path class="wire" id="mo_p3" d="M318 288 H340 V390"/>
+        <path d="M328 390 H352 L340 404 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <text x="348" y="248" class="muted">D</text><text x="348" y="304" class="muted">S</text><text x="290" y="278" class="muted">G</text>
+        <text x="372" y="268">Q1</text><text x="372" y="286" class="muted">AO3400A</text>
+        <!-- затвор -->
+        <rect x="20" y="268" width="70" height="40" rx="6" fill="#222c36" stroke="#6e7b88"/>
+        <text x="34" y="293">GPIO</text><text x="22" y="258">ESP32</text>
+        <path class="wire" id="mo_g" d="M90 288 H130 M190 288 H306"/>
+        <rect x="130" y="280" width="60" height="16" fill="#222c36" stroke="#6e7b88"/>
+        <text x="128" y="272">Rg 100 Ом</text>
+        <circle cx="230" cy="288" r="4" fill="#6e7b88"/>
+        <path class="wire" d="M230 288 V320 M230 370 V390"/>
+        <path d="M218 390 H242 L230 404 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <rect x="222" y="320" width="16" height="50" fill="#222c36" stroke="#6e7b88"/>
+        <text x="244" y="342">Rpd</text><text x="244" y="360" class="muted">10 кОм</text>
+        <!-- конденсатор -->
+        <path class="wire" d="M480 40 V190 M480 212 V390"/>
+        <path d="M468 390 H492 L480 404 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <path d="M464 190 H496" stroke="#6e7b88" stroke-width="3"/>
+        <rect x="464" y="206" width="32" height="6" fill="#6e7b88"/>
+        <text x="500" y="186">+</text>
+        <text x="500" y="222">C1</text><text x="500" y="240" class="muted">470 мкФ</text>
+        <!-- спільна земля -->
+        <path class="wire" d="M55 308 V390"/>
+        <path d="M43 390 H67 L55 404 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <text x="110" y="430">Усі символи землі - одна спільна GND ESP32 і живлення 12 В</text>
+      </svg>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button id="mo_btn">GPIO = LOW</button>
+        <span id="mo_txt" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <tr><th>Деталь</th><th>Навіщо</th></tr>
+        <tr><td>Q1 AO3400A</td><td>N-MOSFET, Rds(on) гарантований при Vgs = 2,5 В. Vds 30 В ≥ 2 × 12 В. Струм - до 5,7 А з урахуванням старту мотора.</td></tr>
+        <tr><td>Rg 47-220 Ом</td><td>Затвор - це конденсатор. Резистор обмежує пік струму з піна при перемиканні і гасить дзвін на дротах.</td></tr>
+        <tr><td>Rpd 10-100 кОм</td><td>Поки ESP32 у ресеті, пін «висить у повітрі». Rpd тримає Vgs = 0 В, і мотор не смикається сам.</td></tr>
+        <tr><td>D1</td><td>Flyback-діод паралельно мотору, катод до +V. З PWM - Шотткі (1N5819, SS34), струм ≥ струму мотора.</td></tr>
+        <tr><td>C1 100-470 мкФ</td><td>Біля навантаження, полярний. Плюс 100 нФ кераміки прямо на клемах мотора проти завад від щіток.</td></tr>
+        <tr><td>GND</td><td>Земля ESP32 і земля живлення 12 В з'єднані, інакше Vgs ні від чого відраховувати.</td></tr>
+      </table>
+      <div class="note">Rg і Rpd утворюють дільник: 3,3 · 10 / (10 + 0,1) ≈ 3,27 В на затворі. Втрата незначна. Пін для затвора - не strapping (на S3 це 0, 3, 45, 46): під час завантаження вони можуть смикнути мотор.</div>
+      <p class="muted">Струм навантаження тече +V → мотор → D → S → GND. Пін ESP32 лише заряджає затвор, енергію бере окреме живлення.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 Voltage drop -->
+<section class="slide">
+  <h2>Падіння напруги на ключі = тепло і недоотримана напруга</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="ctrl"><label>Ключ</label>
+        <select id="vd_dev">
+          <option value="bjt">2N2222 (Ib = Ic/10, з піна лише до ~120 мА)</option>
+          <option value="bjt1k">2N2222 з 1 кОм у базі</option>
+          <option value="tip">TIP120 (Darlington)</option>
+          <option value="irlz33">IRLZ44N від 3,3 В</option>
+          <option value="ao" selected>AO3400A від 3,3 В</option>
+        </select><span></span></div>
+      <div class="ctrl"><label>Струм навантаження</label><input type="range" id="vd_i" min="0.05" max="3" step="0.05" value="0.5"><output id="vd_i_o"></output></div>
+      <div class="ctrl"><label>Живлення</label><input type="range" id="vd_vs" min="3" max="24" step="0.5" value="5"><output id="vd_vs_o"></output></div>
+      <div class="kv" style="margin-top:12px">
+        <span>Падіння на ключі</span><b id="vd_v"></b>
+        <span>Навантаженню дістається</span><b id="vd_load"></b>
+        <span>Тепло в ключі</span><b id="vd_p"></b>
+        <span>Температура кристала (25 °C навколо, без радіатора)</span><b id="vd_tj"></b>
+      </div>
+      <p class="big" id="vd_state" style="margin-top:12px"></p>
+    </div>
+    <div>
+      <canvas id="vd_cv" width="640" height="330"></canvas>
+      <p class="muted">Tj = Tamb + P · RθJA. TO-92 ≈ 200 °C/Вт, SOT-23 ≈ 100 °C/Вт (на платі з 1 дюйм² міді; на модулі-перехіднику помітно гірше), TO-220 без радіатора ≈ 62 °C/Вт. Межа кристала - 150 °C, розраховуємо на ≤ 100 °C.</p>
+      <div class="note">Кран у трубі: повністю відкритий майже не заважає. Напіввідкритий шумить і гріється - енергія, яку забрав кран, не дійшла до споживача.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 How to choose -->
+<section class="slide">
+  <h2>Як підібрати транзистор</h2>
+  <div class="grid">
+    <div class="card">
+      <ol>
+        <li>Напруга навантаження → Vce/Vds(max) з запасом ≥ 2×.</li>
+        <li>Найгірший струм: мотор - стартовий (3-10× номінал). Ic/Id(max) з запасом 2-3×.</li>
+        <li>За замовчуванням low-side: NPN / N-MOSFET.</li>
+        <li>До ~0,1 А (Ib ≤ 12 мА з піна при Ic/Ib = 10) - BJT, більше - N-MOSFET з Rds(on) при Vgs ≤ 2,5 В.</li>
+        <li>Тепло: P → Tj = Tamb + P · RθJA ≤ 100 °C.</li>
+        <li>Rb для BJT; резистори затвора для MOSFET.</li>
+        <li>Котушка в навантаженні → flyback-діод + конденсатор.</li>
+        <li>Розв'язка або 220 В → реле / SSR / оптопара.</li>
+      </ol>
+      <h3>Коли high-side (PNP / P-MOSFET), а не NPN</h3>
+      <ul style="font-size:16px">
+        <li>Мінус навантаження вже з'єднаний із землею і його не розірвати: корпус авто, модуль чи датчик, у якого GND спільна з ESP32 через сигнальні дроти. Розірвемо мінус - струм піде через сигнальні лінії і захисні діоди пінів.</li>
+        <li>Вимикаємо живлення цілого модуля (датчик, дисплей) на час сну: він має «бачити» свою землю постійно, а пропадати має лише +V.</li>
+        <li>Вимкнене навантаження не має бути під напругою: у low-side на ньому лишається +V відносно землі (дроти на вулиці, електроди в ґрунті чи воді - корозія).</li>
+        <li>Безпека при замиканні дроту на корпус: у low-side таке замикання саме вмикає навантаження, у high-side - ні.</li>
+      </ul>
+      <div class="note" style="font-size:16px">Ціна high-side: з 3,3 В піна PNP / P-MOSFET напряму працює лише при +V ≤ 3,3 В. Вище - малий NPN керує базою / затвором (слайд 4). P-MOSFET того ж розміру має більший Rds(on), ніж N-MOSFET.</div>
+    </div>
+    <div class="card">
+      <h3>Підбір під навантаження</h3>
+      <div class="ctrl"><label>Напруга, В</label><input type="range" id="ch_v" min="3.3" max="48" step="0.1" value="12"><output id="ch_v_o"></output></div>
+      <div class="ctrl"><label>Номінальний струм, А</label><input type="range" id="ch_i" min="0.01" max="3" step="0.01" value="0.4"><output id="ch_i_o"></output></div>
+      <div class="ctrl"><label>Тип</label>
+        <select id="ch_type"><option value="res">резистивне (LED, нагрівач)</option><option value="coil">реле / соленоїд</option><option value="motor" selected>мотор (старт 5×)</option></select><span></span></div>
+      <div class="ctrl"><label>PWM</label><select id="ch_pwm"><option value="0">ні</option><option value="1" selected>так</option></select><span></span></div>
+      <div id="ch_out" style="margin-top:10px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 Inductance -->
+<section class="slide">
+  <h2>Індуктивність: котушка опирається зміні струму</h2>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <ul>
+          <li>Струм створює магнітне поле, у котушці воно накопичує енергію <code>E = ½ · L · I²</code>.</li>
+          <li>Напруга на котушці <code>V = L · di/dt</code>: залежить не від струму, а від швидкості його зміни.</li>
+          <li>Струм у котушці не змінюється миттєво: при ввімкненні наростає, при вимкненні намагається текти далі.</li>
+        </ul>
+      </div>
+      <div class="note">Гідроудар: вода тече в трубі, кран різко закрили - тиск підскакує так, що рве трубу. Котушка - вода, транзистор - кран, напруга - тиск.</div>
+      <div class="card">
+        <h3>А якби нічого не обмежувало напругу?</h3>
+        <div class="ctrl"><label>Індуктивність L</label><input type="range" id="ind_l" min="1" max="500" step="1" value="100"><output id="ind_l_o"></output></div>
+        <div class="ctrl"><label>Струм I</label><input type="range" id="ind_i" min="10" max="2000" step="10" value="70"><output id="ind_i_o"></output></div>
+        <div class="ctrl"><label>Час вимкнення</label><input type="range" id="ind_t" min="0" max="6" step="1" value="2"><output id="ind_t_o"></output></div>
+        <div class="kv">
+          <span>V = L · I / t</span><b id="ind_v" class="bad"></b>
+          <span>Енергія в полі ½ · L · I²</span><b id="ind_e"></b>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Ввімкнення котушки: струм наростає плавно</h3>
+      <canvas id="ind_cv" width="640" height="340"></canvas>
+      <p class="muted">Котушка реле 5 В: R = 70 Ом, L = 0,1 Гн (припущення). Стала часу τ = L / R ≈ 1,4 мс: за τ струм досягає 63 % від V/R.</p>
+      <button id="ind_play">▶ Увімкнути ключ</button>
+    </div>
+  </div>
+</section>
+
+<!-- 9 Flyback -->
+<section class="slide">
+  <h2>Струм, який вбиває транзистор без flyback-діода</h2>
+  <div class="grid">
+    <div>
+      <svg viewBox="0 0 440 300" width="100%">
+        <text x="230" y="20">+5 В</text>
+        <path class="wire" id="fb_top" d="M250 28 V70"/>
+        <path d="M245 70 q20 10 0 20 q20 10 0 20 q20 10 0 20 q20 10 0 20" stroke="#6e7b88" stroke-width="3" fill="none"/>
+        <text x="275" y="115">котушка</text><text x="275" y="133">L, R</text>
+        <path class="wire" id="fb_mid" d="M250 150 V180"/>
+        <g id="fb_diode">
+          <path class="wire" id="fb_dw" d="M250 50 H180 V105 M180 125 V165 H250"/>
+          <path d="M168 125 L192 125 L180 105 Z" fill="#6e7b88"/>
+          <path d="M166 103 H194" stroke="#6e7b88" stroke-width="3"/>
+          <text x="90" y="118">діод</text>
+        </g>
+        <rect x="225" y="180" width="50" height="60" rx="6" fill="#222c36" stroke="#6e7b88"/><text x="231" y="215">ключ</text>
+        <path class="wire" id="fb_bot" d="M250 240 V275"/>
+        <path d="M238 275 H262 L250 289 Z" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <text x="300" y="200" id="fb_vc" class="big"></text>
+        <circle id="fb_spark" cx="250" cy="210" r="0" fill="var(--bad)" opacity="0.6"/>
+      </svg>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button id="fb_dbtn" class="on">З діодом</button>
+        <button id="fb_play">▶ Увімкнути, потім вимкнути</button>
+        <select id="fb_dev"><option value="40">2N2222A (Vceo 40 В)</option><option value="30">AO3400A (Vds 30 В)</option><option value="55">IRLZ44N (Vds 55 В)</option></select>
+      </div>
+      <div class="kv card" style="margin-top:12px">
+        <span>Пік напруги на ключі</span><b id="fb_peak"></b>
+        <span>Енергія в ключ за одне вимкнення</span><b id="fb_e"></b>
+        <span>Якщо це PWM 1 кГц (верхня оцінка)</span><b id="fb_pw"></b>
+      </div>
+    </div>
+    <div class="card">
+      <canvas id="fb_cv" width="640" height="420"></canvas>
+      <ol style="font-size:16px">
+        <li>Ключ відкритий: через котушку тече I, у полі енергія ½ · L · I².</li>
+        <li>Ключ закрився за ~100 нс, а котушка штовхає той самий струм далі.</li>
+        <li>Без діода: струму нема куди текти, напруга на ключі росте до пробою. Весь струм котушки йде крізь пробитий перехід, енергія згоряє в кристалі. Біполярний 2N2222 від цього гине. MOSFET з паспортною енергією лавинного пробою (IRLZ44N - 210 мДж) один імпульс переживе, але з PWM пробій на кожному періоді гріє і деградує кристал, а сплеск через ємність затвор-стік б'є в GPIO і шину живлення.</li>
+        <li>З діодом (катод до +): струм кружляє «котушка → діод → котушка», напруга на ключі лише V + 0,7 В.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 10 Diode, cap, ground -->
+<section class="slide">
+  <h2>Діод, конденсатор, спільна земля</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>Flyback-діод</h3>
+      <ul>
+        <li>паралельно котушці, катод до +V</li>
+        <li>струм діода ≥ струм котушки</li>
+        <li>реле: 1N4148 / 1N4007</li>
+        <li>мотор з PWM: Шотткі 1N5819 / SS34 (1N4007 повільний)</li>
+        <li>простий діод сповільнює відпускання реле; швидше - діод + стабілітрон</li>
+        <li>готовий модуль реле зазвичай уже має транзистор (або оптопару) і діод - перевір його схему і рівень керування</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Конденсатор по живленню</h3>
+      <ul>
+        <li>мотор на старті просаджує шину → brownout ESP32</li>
+        <li>100-470 мкФ електроліт біля навантаження, полярний</li>
+        <li>+ 100 нФ кераміка біля мотора проти завад від щіток</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Спільна земля</h3>
+      <svg viewBox="0 0 300 170" width="100%">
+        <rect x="10" y="20" width="90" height="60" rx="6" fill="#222c36" stroke="#6e7b88"/><text x="22" y="55">ESP32</text>
+        <rect x="200" y="20" width="90" height="60" rx="6" fill="#222c36" stroke="#6e7b88"/><text x="208" y="55">MB-102</text>
+        <path class="wire" id="gnd_w1" d="M55 80 V130 H140"/>
+        <path class="wire" id="gnd_w2" d="M245 80 V130 H160"/>
+        <path class="wire" id="gnd_j" d="M140 130 H160"/>
+        <text x="110" y="160">GND</text>
+      </svg>
+      <button id="gnd_btn" class="on">Земля з'єднана</button>
+      <p id="gnd_txt"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 11 Summary -->
+<section class="slide">
+  <h2>Підсумок</h2>
+  <div class="grid">
+    <div class="card">
+      <ul>
+        <li>MCU лише керує, енергія йде окремим шляхом через ключ.</li>
+        <li>Ключ - лише повністю відкритий або закритий (BJT: насичення / відсічка; у MOSFET «saturation» - навпаки, режим підсилення). Rb рахуємо від струму, а не «завжди 1 кОм».</li>
+        <li>Для 3,3 В - NPN / N-MOSFET на low-side. PNP на 5 В з ESP32 не вимикається.</li>
+        <li>Великий струм - N-MOSFET з Rds(on), гарантованим при Vgs ≤ 2,5 В («logic-level» на 4,5-5 В для 3,3 В замало).</li>
+        <li>Падіння на ключі = тепло і недоотримана напруга. Рахуємо Tj.</li>
+        <li>Котушка не дає струму зупинитися миттєво: без діода він пробиває ключ.</li>
+        <li>Набір захисту: ключ, Rb / резистори затвора, flyback-діод, конденсатор, спільна земля.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Питання до групи</h3>
+      <ul>
+        <li>Чому мотор не можна в пін - одним реченням?</li>
+        <li>Чому з 1 кОм у базі 2N2222 гріється на моторі 500 мА?</li>
+        <li>Чому PNP на +5 В не вимикається з ESP32?</li>
+        <li>Звідки сотні вольт, якщо джерело дає 5 В?</li>
+        <li>Навіщо діод біля мотора, якщо в MOSFET уже є діод?</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<nav>
+  <button id="prev">←</button><button id="next">→</button>
+  <div class="progress"><div id="prog"></div></div>
+  <span id="cnt"></span>
+</nav>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 1) => v.toLocaleString("uk-UA", { maximumFractionDigits: d, minimumFractionDigits: d });
+const fmtI = (a) => (a < 0.01 ? fmt(a * 1000, 1) + " мА" : a < 1 ? fmt(a * 1000, 0) + " мА" : fmt(a, 2) + " А");
+const fmtP = (w) => (w < 1 ? fmt(w * 1000, 0) + " мВт" : fmt(w, 2) + " Вт");
+const cls = (el, c) => { el.classList.remove("ok", "warn", "bad"); if (c) el.classList.add(c); };
+const live = (ids, on) => ids.forEach((i) => $(i) && $(i).classList.toggle("live", on));
+
+/* ---------- навігація ---------- */
+const slides = [...document.querySelectorAll(".slide")];
+let cur = 0;
+function show(n) {
+  cur = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle("active", i === cur));
+  $("prog").style.width = ((cur + 1) / slides.length) * 100 + "%";
+  $("cnt").textContent = cur + 1 + " / " + slides.length;
+  location.hash = cur + 1;
+  window.dispatchEvent(new Event("resize"));
+}
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT"].includes(document.activeElement.tagName) && e.key.startsWith("Arrow")) return;
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  if (["ArrowLeft", "PageUp"].includes(e.key)) show(cur - 1);
+  if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+$("prev").onclick = () => show(cur - 1);
+$("next").onclick = () => show(cur + 1);
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+
+/* ---------- canvas helper ---------- */
+function plot(cv, opts) {
+  const c = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const L = 58, R = 16, T = 18, B = 36;
+  c.clearRect(0, 0, W, H);
+  c.font = "13px system-ui"; c.lineWidth = 1;
+  const x = (v) => L + ((v - opts.x0) / (opts.x1 - opts.x0)) * (W - L - R);
+  const y = (v) => H - B - ((v - opts.y0) / (opts.y1 - opts.y0)) * (H - T - B);
+  c.strokeStyle = "#2c3742"; c.fillStyle = "#8b98a5";
+  for (let i = 0; i <= 5; i++) {
+    const vy = opts.y0 + ((opts.y1 - opts.y0) * i) / 5, py = y(vy);
+    c.beginPath(); c.moveTo(L, py); c.lineTo(W - R, py); c.stroke();
+    c.fillText(fmt(vy, opts.yd ?? 0), 6, py + 4);
+    const vx = opts.x0 + ((opts.x1 - opts.x0) * i) / 5;
+    c.fillText(fmt(vx, opts.xd ?? 0), x(vx) - 10, H - B + 18);
+  }
+  c.fillText(opts.xl || "", W - R - 120, H - 4);
+  c.fillText(opts.yl || "", L + 4, T - 4);
+  return { c, x, y, W, H };
+}
+
+/* ---------- 2. GPIO ---------- */
+function gpio() {
+  const ma = +$("gp_load").value, max = 2000;
+  const w = Math.min(100, (ma / max) * 100);
+  $("gp_bar").style.width = Math.max(w, 0.6) + "%";
+  $("gp_bar").style.background = ma <= 20 ? "var(--ok)" : ma <= 40 ? "var(--warn)" : "var(--bad)";
+  $("gp_mark").style.left = (40 / max) * 100 + "%";
+  $("gp_txt").textContent = fmtI(ma / 1000) + " = " + fmt(ma / 20, 1) + "× від 20 мА піна";
+  const v = $("gp_verdict");
+  if (ma <= 20) { v.textContent = "Можна напряму (з резистором). Але лише якщо це не котушка."; cls(v, "ok"); }
+  else if (ma <= 40) { v.textContent = "Межа піна. Працює, але без запасу - краще через ключ."; cls(v, "warn"); }
+  else { v.textContent = "Лише через ключ: транзистор, MOSFET або реле. І котушка дасть ще й сплеск напруги."; cls(v, "bad"); }
+}
+$("gp_load").oninput = gpio; gpio();
+
+/* ---------- 3. BJT ---------- */
+const RB = [0, 100, 220, 330, 470, 680, 1000, 2200, 4700, 10000, 22000, 47000];
+function bjt() {
+  const ic = +$("bj_ic").value / 1000, rb = RB[+$("bj_rb").value], beta = +$("bj_beta").value;
+  $("bj_ic_o").textContent = fmtI(ic);
+  $("bj_rb_o").textContent = rb === 0 ? "0 Ом!" : rb >= 1000 ? fmt(rb / 1000, 1) + " кОм" : rb + " Ом";
+  $("bj_beta_o").textContent = beta;
+  $("bj_rlab").textContent = $("bj_rb_o").textContent;
+  const st = $("bj_state");
+  if (rb === 0) {
+    $("bj_ib").textContent = "> 40 мА (обмежує лише пін)";
+    ["bj_max", "bj_forced", "bj_vce", "bj_p", "bj_tj"].forEach((i) => ($(i).textContent = "-"));
+    st.textContent = "Коротке замикання піна через перехід B-E"; cls(st, "bad");
+    $("bj_hint").textContent = "Перехід база-емітер - це діод на 0,7 В. Без резистора пін перевантажений, транзистор теж.";
+    live(["bj_w1", "bj_w2", "bj_w3", "bj_w4", "bj_wb"], true);
+    return;
+  }
+  const ib = 2.6 / rb, icmax = beta * ib, forced = ic / ib;
+  $("bj_ib").textContent = fmtI(ib); cls($("bj_ib"), ib > 0.012 ? "bad" : null);
+  $("bj_max").textContent = fmtI(icmax);
+  $("bj_forced").textContent = fmt(forced, 0);
+  let vce, state, c, hint, iact = ic;
+  // спрощено за P2N2222A: Vce(sat) 0,3 В @150 мА/15 мА, 1 В @500 мА/50 мА
+  const vsat = 0.1 + 0.0018 * ic * 1000;
+  if (icmax < ic) {
+    // активний режим: струм обмежений β·Ib, решту «з'їдає» транзистор як резистор
+    iact = icmax;                               // навантаження розраховане на 5 В / Ic
+    vce = 5 * (1 - icmax / ic);
+    state = "Активний режим: не насичений, гріється"; c = "bad";
+    hint = "Струм бази замалий: транзистор пропускає лише β·Ib = " + fmtI(icmax) + ", а решту напруги бере на себе. Зменш Rb або візьми MOSFET.";
+  } else if (forced > 20) {
+    vce = vsat * (1 + (forced - 10) / 20);
+    state = "На межі насичення"; c = "warn";
+    hint = "Насичення тримається лише на β цього екземпляра. Холодний або інший транзистор може вийти з насичення. Ціль - Ic/Ib ≈ 10.";
+  } else if (forced > 10) {
+    vce = vsat * (1 + (forced - 10) / 20);
+    state = "Насичений, але без гарантії"; c = "warn";
+    hint = "Ic/Ib = 10-20: з типовим β працює, але Vce(sat) у datasheet гарантований лише при Ic/Ib = 10.";
+  } else {
+    vce = vsat; state = "Насичений: ключ відкритий"; c = "ok";
+    hint = "Ic/Ib ≤ 10 - як у datasheet, насичення гарантоване.";
+  }
+  if (ib > 0.012) { hint += " Але струм бази > 12 мА - забагато для піна."; c = "bad"; }
+  if (ic > 0.6) { state = "Більше за максимум 2N2222 (600 мА)"; c = "bad"; }
+  const p = vce * iact, tj = 25 + p * 200;
+  $("bj_vce").textContent = fmt(vce, 2) + " В";
+  $("bj_p").textContent = fmtP(p);
+  $("bj_tj").textContent = fmt(tj, 0) + " °C"; cls($("bj_tj"), tj > 125 ? "bad" : tj > 90 ? "warn" : "ok");
+  st.textContent = state; cls(st, c);
+  $("bj_hint").textContent = hint;
+  live(["bj_w1", "bj_w2", "bj_w3", "bj_w4", "bj_wb"], true);
+}
+["bj_ic", "bj_rb", "bj_beta"].forEach((i) => ($(i).oninput = bjt)); bjt();
+
+/* ---------- 4. NPN / PNP ---------- */
+let npHigh = true;
+function np() {
+  const vs = +$("np_vs").value, vg = npHigh ? 3.3 : 0;
+  $("np_low").classList.toggle("on", !npHigh); $("np_high").classList.toggle("on", npHigh);
+  document.querySelectorAll(".vs-lab").forEach((t) => (t.textContent = "+" + fmt(vs, 1) + " В"));
+  const nOn = vg > 0.6;
+  $("n_vbe").textContent = nOn ? "Vbe ≈ 0,7 В, " + fmt(vg - 0.7, 1) + " В на Rb" : "Vbe = 0 В";
+  $("n_res").textContent = nOn ? "Відкритий - навантаження ON" : "Закритий - навантаження OFF";
+  cls($("n_res"), nOn ? "ok" : null);
+  live(["n_w1", "n_w2", "n_wb"], nOn);
+  const veb = vs - vg, pOn = veb > 0.6;
+  $("p_veb").textContent = pOn ? "Veb ≈ 0,7 В, " + fmt(veb - 0.7, 1) + " В на Rb" : "Veb = 0 В";
+  const trap = npHigh && pOn;
+  $("p_res").textContent = pOn ? (trap ? "Відкритий, хоча GPIO = HIGH!" : "Відкритий - навантаження ON") : "Закритий - навантаження OFF";
+  cls($("p_res"), trap ? "bad" : pOn ? "ok" : null);
+  live(["p_w1", "p_w2", "p_wb"], pOn);
+  $("np_note").style.display = vs > 3.3 ? "block" : "none";
+}
+$("np_low").onclick = () => { npHigh = false; np(); };
+$("np_high").onclick = () => { npHigh = true; np(); };
+$("np_vs").oninput = np; np();
+
+/* ---------- 5. MOSFET Rds(on) vs Vgs ---------- */
+// Спрощена модель: Rds = Rmin * (Vk - Vth) / (Vgs - Vth), обрізана; калібрована по точках datasheet.
+const FETS = [
+  { name: "AO3400A", color: "#3fb950", vth: 1.05, vthMin: 0.65, rmin: 0.019, ref: [2.5, 0.048] },
+  { name: "IRLZ44N", color: "#d29922", vth: 2.0, vthMin: 1.0, rmin: 0.021, ref: [4, 0.035] },
+  { name: "IRFZ44N", color: "#f85149", vth: 3.4, vthMin: 2.0, rmin: 0.012, ref: [10, 0.0175] },
+];
+FETS.forEach((f) => { f.k = (f.ref[1] - f.rmin) * (f.ref[0] - f.vth); });
+const rds = (f, v) => (v <= f.vth + 0.05 ? Infinity : f.rmin + f.k / (v - f.vth));
+function mosfet() {
+  const vgs = +$("mf_vgs").value;
+  $("mf_vgs_o").textContent = fmt(vgs, 1) + " В";
+  const p = plot($("mf_cv"), { x0: 0, x1: 10, y0: 0, y1: 0.3, yd: 2, xl: "Vgs, В", yl: "Rds(on), Ом" });
+  FETS.forEach((f) => {
+    p.c.strokeStyle = f.color; p.c.lineWidth = 2.5; p.c.beginPath();
+    let started = false;
+    for (let v = 0; v <= 10; v += 0.02) {
+      const r = rds(f, v); if (r > 0.3) { started = false; continue; }
+      if (!started) { p.c.moveTo(p.x(v), p.y(r)); started = true; } else p.c.lineTo(p.x(v), p.y(r));
+    }
+    p.c.stroke();
+  });
+  p.c.strokeStyle = "#8b98a5"; p.c.setLineDash([2, 4]); p.c.beginPath();
+  p.c.moveTo(p.x(3.3), p.y(0)); p.c.lineTo(p.x(3.3), p.y(0.3)); p.c.stroke();
+  p.c.fillStyle = "#8b98a5"; p.c.fillText("ESP32 = 3,3 В", p.x(3.3) + 4, p.y(0.27));
+  p.c.strokeStyle = "#4fb3ff"; p.c.setLineDash([6, 4]); p.c.beginPath();
+  p.c.moveTo(p.x(vgs), p.y(0)); p.c.lineTo(p.x(vgs), p.y(0.3)); p.c.stroke(); p.c.setLineDash([]);
+  p.c.fillStyle = "#4fb3ff"; p.c.fillText("Vgs = " + fmt(vgs, 1) + " В", p.x(vgs) + 4, p.y(0.22));
+  $("mf_kv").innerHTML = FETS.map((f) => {
+    const r = rds(f, vgs), pw = r === Infinity ? null : r * 1;
+    const half = r === Infinity && vgs >= f.vthMin;
+    const txt = half ? "типовий екземпляр закритий, але з Vth = " + fmt(f.vthMin, 1) + " В відкриється наполовину і грітиметься" : r === Infinity ? "закритий" : r > 0.3 ? "майже закритий, " + fmt(r, 1) + " Ом" : fmt(r * 1000, 0) + " мОм → " + fmtP(pw) + " на 1 А";
+    const guar = vgs + 1e-9 >= f.ref[0];
+    const c = half ? "warn" : r === Infinity || r > 0.2 ? "bad" : (r > 0.06 || !guar) ? "warn" : "ok";
+    const note = r !== Infinity && r <= 0.3 && !guar ? " (не гарантовано: datasheet дає Rds(on) лише від " + fmt(f.ref[0], 1) + " В)" : "";
+    return `<span style="color:${f.color}">${f.name}</span><b class="${c}">${txt}${note}</b>`;
+  }).join("");
+}
+$("mf_vgs").oninput = mosfet;
+
+/* ---------- 5a. Типова схема MOSFET ---------- */
+let moOn = false, moT = null;
+function mo() {
+  $("mo_btn").textContent = moOn ? "GPIO = HIGH" : "GPIO = LOW";
+  $("mo_btn").classList.toggle("on", moOn);
+  live(["mo_p1a", "mo_p1b", "mo_p2a", "mo_p2b", "mo_p3", "mo_g"], moOn);
+  $("mo_txt").textContent = moOn
+    ? "Vgs = 3,3 В: канал відкритий, струм +12 В → мотор → D-S → GND."
+    : "Vgs = 0 В (Rpd тримає затвор на землі). Ключ закритий.";
+}
+$("mo_btn").onclick = () => {
+  moOn = !moOn; clearTimeout(moT); mo();
+  if (!moOn) {
+    live(["mo_d", "mo_p1b", "mo_p2a"], true);
+    $("mo_txt").textContent = "Ключ закрився, а струм мотора ще кружляє через D1 і згасає.";
+    moT = setTimeout(() => { live(["mo_d", "mo_p1b", "mo_p2a"], false); mo(); }, 1800);
+  } else live(["mo_d"], false);
+};
+mo();
+
+/* ---------- 6. Voltage drop ---------- */
+const DEV = {
+  // v(i, vs) -> [падіння на ключі, реальний струм]. Навантаження - резистор vs / i.
+  bjt:    { name: "2N2222", max: 0.6, rth: 200, v: (i) => [0.1 + 1.8 * i, i] },
+  bjt1k:  { name: "2N2222 1 кОм", max: 0.6, rth: 200, v: (i, vs) => {
+            const imax = 0.26;                       // β = 100 × Ib = 2,6 мА
+            if (i <= imax * 0.5) return [0.1 + 1.8 * i, i];
+            if (i <= imax) return [(0.1 + 1.8 * i) * 2, i]; // на межі насичення
+            return [vs * (1 - imax / i), imax];      // активний режим: струм обмежений β·Ib
+          } },
+  tip:    { name: "TIP120", max: 5, rth: 62, v: (i) => [0.7 + 0.43 * i, i] },
+  irlz33: { name: "IRLZ44N@3,3", max: 4, rth: 62, v: (i) => [i * rds(FETS[1], 3.3), i] },
+  ao:     { name: "AO3400A@3,3", max: 5.7, rth: 100, v: (i) => [i * rds(FETS[0], 3.3), i] },
+};
+function vdrop() {
+  const d = DEV[$("vd_dev").value], i = +$("vd_i").value, vs = +$("vd_vs").value;
+  $("vd_i_o").textContent = fmtI(i); $("vd_vs_o").textContent = fmt(vs, 1) + " В";
+  const [vk, ia] = d.v(i, vs), v = Math.min(vs, vk), p = v * ia, tj = 25 + p * d.rth;
+  $("vd_v").textContent = fmt(v, 2) + " В";
+  $("vd_load").textContent = fmt(vs - v, 2) + " В (" + fmt(((vs - v) / vs) * 100, 0) + " %)";
+  $("vd_p").textContent = fmtP(p);
+  $("vd_tj").textContent = fmt(tj, 0) + " °C";
+  const st = $("vd_state");
+  if ($("vd_dev").value === "bjt" && i / 10 > 0.012) { st.textContent = "Потрібно Ib = " + fmtI(i / 10) + " - з GPIO не взяти (≤ 12 мА). Драйвер або MOSFET"; cls(st, "bad"); }
+  else if (ia < i * 0.99) { st.textContent = "Не насичений: навантаження отримує лише " + fmtI(ia) + " з " + fmtI(i); cls(st, "bad"); }
+  else if (i > d.max) { st.textContent = "Струм більший за максимум " + d.name; cls(st, "bad"); }
+  else if (tj > 150) { st.textContent = "Згорить"; cls(st, "bad"); }
+  else if (tj > 100) { st.textContent = "Без радіатора - ні"; cls(st, "warn"); }
+  else { st.textContent = "Підходить"; cls(st, "ok"); }
+  cls($("vd_tj"), tj > 150 ? "bad" : tj > 100 ? "warn" : "ok");
+  // графік: тепло від струму для всіх ключів
+  const pl = plot($("vd_cv"), { x0: 0, x1: 3, y0: 0, y1: 5, xd: 1, xl: "струм, А", yl: "тепло в ключі, Вт" });
+  const colors = { bjt: "#4fb3ff", bjt1k: "#a371f7", tip: "#f85149", irlz33: "#d29922", ao: "#3fb950" };
+  let ly = 0;
+  Object.entries(DEV).forEach(([k, dv]) => {
+    pl.c.strokeStyle = colors[k]; pl.c.lineWidth = k === $("vd_dev").value ? 4 : 1.5; pl.c.beginPath();
+    let first = true;
+    for (let x = 0.01; x <= Math.min(3, dv.max); x += 0.01) {
+      const [vv, xa] = dv.v(x, vs), pw = Math.min(vs, vv) * xa; if (pw > 5) break;
+      first ? pl.c.moveTo(pl.x(x), pl.y(pw)) : pl.c.lineTo(pl.x(x), pl.y(pw)); first = false;
+    }
+    pl.c.stroke();
+    pl.c.fillStyle = colors[k]; pl.c.fillText(dv.name, 70, 40 + ly); ly += 17;
+  });
+  pl.c.fillStyle = "#fff"; pl.c.beginPath(); pl.c.arc(pl.x(i), pl.y(Math.min(p, 5)), 6, 0, 7); pl.c.fill();
+}
+["vd_dev", "vd_i", "vd_vs"].forEach((id) => ($(id).oninput = vdrop));
+
+/* ---------- 7. Choose ---------- */
+function choose() {
+  const v = +$("ch_v").value, i = +$("ch_i").value, type = $("ch_type").value, k = type === "motor" ? 5 : 1, pwm = $("ch_pwm").value === "1";
+  $("ch_v_o").textContent = fmt(v, 1) + " В"; $("ch_i_o").textContent = fmtI(i);
+  const ipk = i * k, vmin = v * 2, imin = ipk * 2;
+  let key, why;
+  if (ipk <= 0.12 && !pwm) {
+    const rb = 2.6 / (ipk / 10);
+    key = "NPN BJT (2N2222 / BC337)";
+    why = "Rb = 2,6 В / " + fmtI(ipk / 10) + " ≈ " + fmt(rb, 0) + " Ом" + (ipk / 10 > 0.012 ? " - струм бази великий для піна, краще MOSFET" : "");
+  } else {
+    const hv = vmin > 30, big = imin > 5.7;
+    if (!hv && !big) {
+      key = "N-MOSFET з Rds(on) при Vgs ≤ 2,5 В (AO3400A або аналог)";
+      const r = 0.048, p = i * i * r, ppk = ipk * ipk * r;
+      why = "AO3400A: робота " + fmtP(p) + ", старт " + fmtP(ppk) + " (Rds(on) 48 мОм при 2,5 В). Затвор: 100 Ом з піна, 10-100 кОм на GND.";
+    } else {
+      key = "N-MOSFET з Rds(on) при Vgs ≤ 2,5 В" + (hv ? ", Vds ≥ " + fmt(vmin, 0) + " В" : "") + (big ? ", Id ≥ " + fmtI(imin) + ", корпус DPAK / TO-220" : "");
+      why = "AO3400A не підходить (30 В, 5,7 А). Тепло P = I² · Rds(on) рахуємо за datasheet обраного. Затвор: 100 Ом з піна, 10-100 кОм на GND.";
+    }
+  }
+  const coil = type !== "res";
+  $("ch_out").innerHTML = `
+    <div class="kv">
+      <span>Найгірший струм</span><b>${fmtI(ipk)}</b>
+      <span>Шукаємо Vce/Vds(max) ≥</span><b>${fmt(vmin, 0)} В</b>
+      <span>Шукаємо Ic/Id(max) ≥</span><b>${fmtI(imin)}</b>
+    </div>
+    <p class="big ok" style="margin:10px 0 4px">${key}</p>
+    <p class="muted">${why}</p>
+    ${coil ? `<p class="warn">Котушка: flyback-діод ${pwm ? "Шотткі (1N5819 / SS34)" : "1N4007 / 1N4148"} ≥ ${fmtI(ipk)}, конденсатор 100-470 мкФ по живленню.</p>` : ""}
+    ${v > 24 ? `<p class="warn">Понад 24 В або мережа - подумати про реле / SSR і розв'язку.</p>` : ""}`;
+}
+["ch_v", "ch_i", "ch_type", "ch_pwm"].forEach((id) => ($(id).oninput = choose));
+
+/* ---------- 8. Inductance ---------- */
+function indCalc() {
+  const L = +$("ind_l").value / 1000, I = +$("ind_i").value / 1000, t = [10e-9, 50e-9, 100e-9, 1e-6, 10e-6, 100e-6, 1e-3][+$("ind_t").value];
+  $("ind_l_o").textContent = $("ind_l").value + " мГн";
+  $("ind_i_o").textContent = fmtI(I);
+  $("ind_t_o").textContent = t < 1e-6 ? t * 1e9 + " нс" : t < 1e-3 ? t * 1e6 + " мкс" : "1 мс";
+  const V = (L * I) / t;
+  $("ind_v").textContent = V >= 1000 ? fmt(V / 1000, 1) + " кВ" : fmt(V, 1) + " В";
+  $("ind_e").textContent = fmt(0.5 * L * I * I * 1000, 3) + " мДж";
+}
+["ind_l", "ind_i", "ind_t"].forEach((id) => ($(id).oninput = indCalc)); indCalc();
+let indT = 0, indAnim = null;
+function indDraw(tEnd) {
+  const R = 70, L = 0.1, V = 5, tau = L / R;
+  const p = plot($("ind_cv"), { x0: 0, x1: 10, y0: 0, y1: 80, xl: "час, мс", yl: "струм, мА" });
+  p.c.strokeStyle = "#3a4652"; p.c.setLineDash([4, 4]); p.c.beginPath();
+  p.c.moveTo(p.x(0), p.y(V / R * 1000)); p.c.lineTo(p.x(10), p.y(V / R * 1000)); p.c.stroke();
+  p.c.moveTo(p.x(tau * 1000), p.y(0)); p.c.lineTo(p.x(tau * 1000), p.y(80)); p.c.stroke(); p.c.setLineDash([]);
+  p.c.fillStyle = "#8b98a5"; p.c.fillText("V/R = 71 мА", p.x(7.6), p.y(V / R * 1000) - 6); p.c.fillText("τ", p.x(tau * 1000) + 4, p.y(76));
+  p.c.strokeStyle = "#ffd33d"; p.c.lineWidth = 3; p.c.beginPath();
+  for (let t = 0; t <= tEnd; t += 0.02) {
+    const i = (V / R) * (1 - Math.exp(-t / 1000 / tau)) * 1000;
+    t === 0 ? p.c.moveTo(p.x(t), p.y(i)) : p.c.lineTo(p.x(t), p.y(i));
+  }
+  p.c.stroke();
+}
+$("ind_play").onclick = () => {
+  cancelAnimationFrame(indAnim); indT = 0;
+  const step = () => { indT += 0.08; indDraw(indT); if (indT < 10) indAnim = requestAnimationFrame(step); };
+  step();
+};
+
+/* ---------- 9. Flyback ---------- */
+let fbDiode = true, fbAnim = null;
+function fbSim(diode, vbr) {
+  // ON 0..5 мс, OFF з 5 мс. Котушка R = 70 Ом, L = 0,1 Гн, V = 5 В. Крок 1 мкс.
+  const R = 70, L = 0.1, V = 5, dt = 1e-6, out = [];
+  let i = 0, e = 0, peak = 0;
+  for (let t = 0; t <= 10e-3; t += dt) {
+    let vc;
+    if (t < 5e-3) { vc = 0.1; i += ((V - vc - i * R) / L) * dt; }
+    else if (i > 1e-6) {
+      vc = diode ? V + 0.7 : vbr;           // діод обмежує на V+0,7, без діода - пробій ключа
+      i += ((V - vc - i * R) / L) * dt;
+      if (i < 0) i = 0;
+      if (!diode) e += vc * i * dt;
+    } else { vc = V; i = 0; }
+    peak = Math.max(peak, vc);
+    if (Math.round(t / dt) % 10 === 0) out.push([t * 1000, i * 1000, vc]);
+  }
+  return { out, e, peak };
+}
+function fbDraw(tEnd) {
+  const vbr = +$("fb_dev").value, sim = fbSim(fbDiode, vbr);
+  const cv = $("fb_cv"), c = cv.getContext("2d"), W = cv.width, H = cv.height;
+  c.clearRect(0, 0, W, H);
+  const half = H / 2;
+  const draw = (y0, h, ymax, idx, color, label, unit) => {
+    const L = 58, Rm = 16, T = 20, B = 26;
+    const x = (t) => L + (t / 10) * (W - L - Rm);
+    const y = (v) => y0 + h - B - (v / ymax) * (h - T - B);
+    c.font = "13px system-ui"; c.strokeStyle = "#2c3742"; c.fillStyle = "#8b98a5"; c.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) {
+      const v = (ymax * k) / 4; c.beginPath(); c.moveTo(L, y(v)); c.lineTo(W - Rm, y(v)); c.stroke();
+      c.fillText(fmt(v, 0), 8, y(v) + 4);
+    }
+    for (let k = 0; k <= 10; k += 2) c.fillText(k + " мс", x(k) - (k === 10 ? 34 : 12), y0 + h - 6);
+    c.fillText(label + ", " + unit, L + 4, y0 + T - 6);
+    c.fillStyle = "rgba(79,179,255,0.07)"; c.fillRect(x(0), y0 + T, x(5) - x(0), h - T - B);
+    c.fillStyle = "#4fb3ff"; c.fillText("ключ ON", x(2), y0 + T + 14); c.fillText("ключ OFF", x(7), y0 + T + 14);
+    c.strokeStyle = color; c.lineWidth = 2.5; c.beginPath();
+    sim.out.forEach((pt, n) => { if (pt[0] > tEnd) return; n ? c.lineTo(x(pt[0]), y(pt[idx])) : c.moveTo(x(pt[0]), y(pt[idx])); });
+    c.stroke();
+  };
+  draw(0, half, 80, 1, "#ffd33d", "струм котушки", "мА");
+  draw(half, half, 60, 2, fbDiode ? "#3fb950" : "#f85149", "напруга на ключі (колектор / стік)", "В");
+  const off = tEnd >= 5;
+  $("fb_peak").textContent = off ? fmt(sim.peak, 1) + " В" + (fbDiode ? "" : " (пробій!)") : "-";
+  cls($("fb_peak"), off ? (fbDiode ? "ok" : "bad") : null);
+  $("fb_e").textContent = off ? (fbDiode ? "≈ 0 (енергія йде в котушку і діод)" : fmt(sim.e * 1000, 3) + " мДж") : "-";
+  $("fb_pw").textContent = off ? (fbDiode ? "≈ 0" : fmtP(sim.e * 1000) + " у точці пробою") : "-";
+  cls($("fb_e"), off && !fbDiode ? "bad" : null); cls($("fb_pw"), off && !fbDiode ? "bad" : null);
+  // схема
+  const on = tEnd < 5, spike = !on && !fbDiode && tEnd < 5.3;
+  const tail = !on && fbDiode && tEnd < 9;
+  live(["fb_top", "fb_mid", "fb_bot"], on);
+  live(["fb_dw"], tail);
+  $("fb_diode").style.display = fbDiode ? "" : "none";
+  $("fb_vc").textContent = on ? "0,1 В" : spike ? vbr + " В!" : fbDiode && tail ? "5,7 В" : "5 В";
+  cls($("fb_vc"), spike ? "bad" : null);
+  $("fb_spark").setAttribute("r", spike ? 22 : 0);
+}
+$("fb_dbtn").onclick = () => {
+  fbDiode = !fbDiode; $("fb_dbtn").classList.toggle("on", fbDiode);
+  $("fb_dbtn").textContent = fbDiode ? "З діодом" : "Без діода"; fbDraw(10);
+};
+$("fb_dev").oninput = () => fbDraw(10);
+$("fb_play").onclick = () => {
+  cancelAnimationFrame(fbAnim); let t = 0;
+  const step = () => {
+    t += t > 4.9 && t < 5.6 ? 0.004 : 0.06; // уповільнення в момент вимкнення
+    fbDraw(t); if (t < 10) fbAnim = requestAnimationFrame(step);
+  };
+  step();
+};
+
+/* ---------- 10. Ground ---------- */
+let gndOn = true;
+function gnd() {
+  $("gnd_btn").classList.toggle("on", gndOn);
+  $("gnd_btn").textContent = gndOn ? "Земля з'єднана" : "Землю від'єднано";
+  $("gnd_j").style.display = gndOn ? "" : "none";
+  live(["gnd_w1", "gnd_w2", "gnd_j"], gndOn);
+  $("gnd_txt").textContent = gndOn
+    ? "Струм бази повертається до ESP32 через спільну землю - ключ відкривається."
+    : "3,3 В на базі - відносно чого? Струму бази нема куди повертатися, ключ не відкривається.";
+  cls($("gnd_txt"), gndOn ? "ok" : "bad");
+}
+$("gnd_btn").onclick = () => { gndOn = !gndOn; gnd(); }; gnd();
+
+/* перемальовувати canvas, коли слайд стає видимим */
+window.addEventListener("resize", () => { mosfet(); vdrop(); choose(); indDraw(10); fbDraw(10); });
+mosfet(); vdrop(); choose(); indDraw(10); fbDraw(10);
+</script>
+</body>
+</html>

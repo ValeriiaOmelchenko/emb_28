@@ -20,6 +20,7 @@
 | 1.6 | АЦП і фоторезистор | [Task](1.6/Task.md) | [1_6_Practice](1.6/1_6_Practice/) | [1_6_Reference](1.6/1_6_Reference/) |
 | 1.mini | Мініпроєкт: сутінковий вимикач | [Task](1.mini/Task.md) | - | [1_mini_Reference](1.mini/1_mini_Reference/) |
 | 2.1 | Embedded C++ на ESP32 | [Task](2.1/Task.md) | [2_1_Practice](2.1/2_1_Practice/) | [2_1_Reference](2.1/2_1_Reference/) |
+| 2.2 | Як підключити потужне навантаження: транзистор, MOSFET, реле | [Task](2.2/Task.md) | [2_2_Presentation](2.2/2_2_Presentation.html) | - |
 | 2.3 | Superloop та незалежні задачі | [Task](2.3/Task.md) | [2_3_Practice](2.3/2_3_Practice/) | [2_3_Reference](2.3/2_3_Reference/) |
 | 6.1 | RTOS introduction | [Task](6.1/Task.md) | [6_1_Practice](6.1/6_1_Practice/) | [6_1_Reference](6.1/6_1_Reference/) |
 | 6.2 | FreeRTOS: задачі та планувальник | [Task](6.2/Task.md) | [6_2_Practice](6.2/6_2_Practice/), [6_2_SystemView](6.2/6_2_SystemView/) | [6_2_Reference](6.2/6_2_Reference/) |
