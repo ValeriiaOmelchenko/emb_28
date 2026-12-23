@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Урок 2.6 - Транзисторні схеми навколо MCU</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #1a2129; --line: #2c3742; --text: #e6edf3; --muted: #8b98a5;
+    --accent: #4fb3ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --cur: #ffd33d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .slide { display: none; position: absolute; inset: 0 0 48px 0; padding: 32px 56px; overflow: auto; }
+  .slide.active { display: block; }
+  h1 { font-size: 44px; margin: 0 0 12px; font-weight: 600; }
+  h2 { font-size: 30px; margin: 0 0 16px; font-weight: 600; color: var(--accent); }
+  h3 { font-size: 20px; margin: 0 0 8px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+  .mt { margin-top: 16px; }
+  .ctrl { display: grid; grid-template-columns: 210px 1fr 110px; gap: 10px; align-items: center; margin: 8px 0; }
+  .ctrl output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); transform: scale(1.2); margin-right: 6px; }
+  select, button { background: #222c36; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #001; border-color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 17px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  table.tight th, table.tight td { padding: 4px 10px; }
+  .big { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+  .kv b { font-weight: 500; }
+  svg text { fill: var(--text); font: 14px system-ui, sans-serif; }
+  svg text.m { fill: var(--muted); }
+  svg .wire { stroke: #6e7b88; stroke-width: 2; fill: none; }
+  svg .wire.live { stroke: var(--accent); stroke-width: 3; }
+  svg .wire.hot { stroke: var(--bad); stroke-width: 3; }
+  svg .part { fill: #222c36; stroke: #6e7b88; stroke-width: 2; }
+  svg .gnd { fill: none; stroke: #6e7b88; stroke-width: 2; }
+  canvas { width: 100%; background: #0b1015; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: #0b1015; border-top: 1px solid var(--line); }
+  nav .progress { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  nav .progress div { height: 100%; background: var(--accent); transition: width .2s; }
+  nav span { color: var(--muted); font-size: 15px; min-width: 70px; text-align: right; }
+  .note { border-left: 3px solid var(--warn); padding: 6px 14px; background: #2a2414; border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .lead { font-size: 22px; color: var(--muted); max-width: 950px; }
+  ul, ol { margin: 6px 0; padding-left: 22px; } li { margin: 4px 0; }
+  code { background: #222c36; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #0b1015; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0 0;
+    font: 14.5px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; overflow: auto; white-space: pre; }
+  pre .c { color: #6a7f92; }
+  .led { display: inline-block; width: 40px; height: 40px; border-radius: 50%; background: #2a1a1a; border: 2px solid #444; vertical-align: middle; }
+  .led.on { background: #ff5a4a; box-shadow: 0 0 20px #ff5a4a; border-color: #ff8a7a; }
+  .led.g.on { background: #3fd96a; box-shadow: 0 0 20px #3fd96a; border-color: #8af0a5; }
+  .pushbtn { padding: 14px 22px; font-size: 18px; user-select: none; }
+  .pushbtn.down { background: #1a222b; border-color: var(--accent); transform: scale(.97); }
+  .tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 14px; border: 1px solid var(--line); color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 1 Title -->
+<section class="slide">
+  <div style="margin-top:10vh">
+    <p class="muted">Embedded курс · Модуль 2 · Урок 2.6</p>
+    <h1>Транзисторні схеми навколо MCU</h1>
+    <p class="lead">Маленькі схеми, які є майже в кожному пристрої: як прибрати брязкіт кнопки ще до піна, як з'єднати 3,3 В і 5 В, як захистити плату від переплутаних проводів і як зробити кнопку ввімкнення.</p>
+    <p class="muted">STM32F401 BlackPill · CubeIDE + HAL · порівняння з ESP32-S3</p>
+    <p class="muted" style="margin-top:40px">← → або пробіл - гортати · клавіша F - на весь екран</p>
+  </div>
+</section>
+
+<!-- 2 RC debounce -->
+<section class="slide">
+  <h2>RC-фільтр: гасимо брязкіт ще до піна</h2>
+  <div class="grid" style="grid-template-columns: 1.6fr 1fr">
+    <div>
+      <canvas id="rc_cv" width="1100" height="340"></canvas>
+      <div class="grid mt" style="grid-template-columns: 1fr 1.25fr; gap:16px">
+        <svg viewBox="0 0 350 210" width="100%">
+          <text x="38" y="16">+3,3 В</text>
+          <path class="wire" d="M60 22 V40 M60 80 V110 M60 110 V128 M60 110 H130 M170 110 H270 M230 110 V140 M230 155 V185"/>
+          <rect class="part" x="48" y="40" width="24" height="40"/><text x="80" y="65">R1</text>
+          <circle cx="60" cy="110" r="3" fill="#6e7b88"/><text x="40" y="104" class="m">A</text>
+          <path class="wire" d="M60 128 L82 146 M60 148 V185"/><text x="88" y="146" class="m">кнопка</text>
+          <path class="gnd" d="M48 185 H72 L60 197 Z"/>
+          <rect class="part" x="130" y="100" width="40" height="20"/><text x="138" y="94">R2</text>
+          <circle cx="230" cy="110" r="3" fill="#6e7b88"/>
+          <path class="wire" d="M214 140 H246 M214 155 H246"/><text x="252" y="152">C</text>
+          <path class="gnd" d="M218 185 H242 L230 197 Z"/>
+          <text x="274" y="114">до піна</text>
+        </svg>
+        <div class="muted" style="font-size:16px">
+          Кнопка відпущена: C заряджається через R1 + R2.<br>
+          Кнопка натиснута: точка A = 0 В, C розряджається через R2 до нуля. Пін не стоїть посередині між R1 і R2, тож дільника немає.<br>
+          Конденсатор «згладжує» стрибки, як амортизатор у машині згладжує ями.
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ctrl"><label>R1 (підтяжка)</label><input type="range" id="rc_r1" min="0" max="3" step="1" value="1"><output id="rc_r1_o"></output></div>
+      <div class="ctrl"><label>R2 (від кнопки до піна)</label><input type="range" id="rc_r2" min="0" max="7" step="1" value="3"><output id="rc_r2_o"></output></div>
+      <div class="ctrl"><label>C</label><input type="range" id="rc_c" min="0" max="7" step="1" value="5"><output id="rc_c_o"></output></div>
+      <div class="ctrl"><label>Брязкіт кнопки</label><input type="range" id="rc_b" min="0" max="10" step="0.5" value="5"><output id="rc_b_o"></output></div>
+      <div class="row"><button id="rc_new">Новий брязкіт</button></div>
+      <div class="kv mt">
+        <span>τ відпускання = (R1 + R2) · C</span><b id="rc_tc"></b>
+        <span>τ натискання = R2 · C</span><b id="rc_td"></b>
+        <span>Піковий струм розряду через контакт</span><b id="rc_vlow"></b>
+        <span>Переривань по спаду (треба 1)</span><b id="rc_n"></b>
+        <span>Натискання помічено через</span><b id="rc_dp"></b>
+        <span>Відпускання помічено через</span><b id="rc_dr"></b>
+      </div>
+      <p id="rc_msg" class="mt" style="min-height:52px"></p>
+    </div>
+  </div>
+  <div class="grid3 mt">
+    <div class="card"><h3>1. Одне число: τ = R · C</h3>Брязкіт більшості кнопок триває до 5-10 мс. Беремо τ ≈ 5-10 мс: відпускання (10 кОм + 1 кОм) · 1 мкФ = 11 мс, натискання 1 кОм · 1 мкФ = 1 мс.</div>
+    <div class="card"><h3>2. R2 обов'язковий</h3>Без R2 конденсатор розряджається прямо через контакт: струм обмежує лише опір контакту, і контакти підгорають. R2 стоїть між кнопкою і піном, тож дільника R1/R2 немає: натиснута кнопка завжди дає 0 В, а R2 задає лише τ натискання.</div>
+    <div class="card"><h3>3. Монтаж</h3>Керамічний C ставимо біля піна, а не біля кнопки. R1 тільки зовнішній, біля кнопки; внутрішню підтяжку піна вимикаємо (GPIO_NOPULL), інакше вона з R2 знову утворить дільник. τ не більший за допустиму затримку реакції.</div>
+  </div>
+</section>
+
+<!-- 3 Schmitt -->
+<section class="slide">
+  <h2>Чому після RC потрібен тригер Шмітта</h2>
+  <div class="grid" style="grid-template-columns: 1.6fr 1fr">
+    <div>
+      <canvas id="sm_cv" width="1100" height="340"></canvas>
+      <p class="muted" style="margin:8px 0 0">Конденсатор робить фронт повільним. Поки напруга повзе повз поріг, будь-який шум «перестрибує» його туди-сюди, і переривань знову багато.</p>
+    </div>
+    <div class="card">
+      <div class="ctrl"><label>C</label><input type="range" id="sm_c" min="0" max="2" step="1" value="1"><output id="sm_c_o"></output></div>
+      <div class="ctrl"><label>Шум на лінії</label><input type="range" id="sm_noise" min="0" max="300" step="10" value="120"><output id="sm_noise_o"></output></div>
+      <div class="row"><label><input type="checkbox" id="sm_on" checked>Тригер Шмітта (два пороги)</label></div>
+      <div class="row"><button id="sm_new">Новий шум</button></div>
+      <p class="big" id="sm_n"></p>
+      <p class="muted" id="sm_hint"></p>
+    </div>
+  </div>
+  <div class="grid3 mt">
+    <div class="card"><h3>Як термостат</h3>Вмикає обігрів при 19 °C, вимикає при 21 °C. Між порогами рішення не змінюється, тож дрібні коливання його не смикають.</div>
+    <div class="card"><h3>STM32F401</h3>Шмітт є на кожному цифровому вході, вмикати не треба. Гістерезис ≈ 10 % VDD, мінімум 200 мВ. Пороги, гарантовані datasheet: «0» нижче 0,3 · VDD ≈ 1,0 В, «1» вище 0,7 · VDD ≈ 2,3 В.</div>
+    <div class="card"><h3>ESP32-S3</h3>Гістерезис на вході не налаштовується (в ESP-IDF для S3 його немає). Є glitch-фільтр, але він відсікає імпульси в кілька тактів, тобто наносекунди, а не мілісекунди брязкоту. Для «брудних» сигналів - зовнішній 74HC14.</div>
+  </div>
+  <div class="note">RC і Шмітт зменшують брязкіт, але не скасовують програмний debounce з уроку 2.4. Залізо прибирає дрібний шум, а код гарантує «одне натискання = одна подія».</div>
+</section>
+
+<!-- 4 Recap 2.2 -->
+<section class="slide">
+  <h2>Що ми вже знаємо з уроку 2.2</h2>
+  <div class="grid3">
+    <div class="card"><h3>Транзистор - це кран</h3>Малий струм бази (або напруга на затворі MOSFET) відкриває великий струм через навантаження. Пін MCU лише керує, енергію бере ключ.</div>
+    <div class="card"><h3>Low-side і high-side</h3>NPN / N-MOSFET ставимо між навантаженням і землею (low-side). PNP / P-MOSFET - між живленням і навантаженням (high-side).</div>
+    <div class="card"><h3>Котушка б'ється</h3>Реле і мотор при вимкненні дають викид напруги. Flyback-діод паралельно котушці.</div>
+  </div>
+  <p class="lead mt">Сьогодні ті самі транзистори, але в нових ролях: інвертор, перемикач рівнів, захист від переполюсовки і кнопка живлення.</p>
+</section>
+
+<!-- 5 NPN inverter -->
+<section class="slide">
+  <h2>Інвертор на NPN: «1» на вході, «0» на виході</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>А. Вихід: LED світить «навпаки»</h3>
+      <svg viewBox="0 0 380 250" width="100%" style="max-height:270px">
+        <text x="205" y="16">+3,3 В</text>
+        <path class="wire" id="ia_w1" d="M230 22 V40 M230 80 V110"/>
+        <rect class="part" x="218" y="40" width="24" height="40"/><text x="250" y="66">Rc 220 Ом</text>
+        <path class="wire" id="ia_wl" d="M230 110 H320 V130 M320 165 V215"/>
+        <polygon id="ia_led" points="308,130 332,130 320,150" fill="#2a1a1a" stroke="#6e7b88" stroke-width="2"/>
+        <path class="wire" d="M306 152 H334"/><text x="340" y="148">LED</text>
+        <path class="wire" d="M320 152 V165"/>
+        <path class="gnd" d="M308 215 H332 L320 227 Z"/>
+        <path class="wire" id="ia_wc" d="M230 110 V140 L222 155 M222 180 L230 195 V215"/>
+        <path class="wire" d="M222 150 V185" style="stroke-width:4"/>
+        <polygon points="229,193 229.5,182 220,186" fill="#6e7b88"/>
+        <path class="gnd" d="M218 215 H242 L230 227 Z"/>
+        <path class="wire" id="ia_wb" d="M70 167 H110 M150 167 H222"/>
+        <rect class="part" x="110" y="159" width="40" height="16"/><text x="108" y="152">Rb 1 кОм</text>
+        <text x="10" y="172">GPIO</text>
+      </svg>
+      <div class="row"><span>GPIO:</span><button id="ia_0">0</button><button id="ia_1">1</button><span style="margin-left:18px">LED:</span><span class="led" id="ia_ledv"></span></div>
+      <div class="kv" id="ia_kv"></div>
+    </div>
+    <div class="card">
+      <h3>Б. Вхід: приймаємо 5 / 12 В на пін 3,3 В</h3>
+      <svg viewBox="0 0 380 250" width="100%" style="max-height:270px">
+        <text x="210" y="16">+3,3 В (pull-up піна)</text>
+        <path class="wire" id="ib_w1" d="M230 22 V40 M230 80 V110"/>
+        <rect class="part" x="218" y="40" width="24" height="40"/><text x="250" y="66">≈ 40 кОм</text>
+        <path class="wire" id="ib_wo" d="M230 110 H330"/><text x="300" y="100">пін MCU</text>
+        <path class="wire" id="ib_wc" d="M230 110 V140 L222 155 M222 180 L230 195 V215"/>
+        <path class="wire" d="M222 150 V185" style="stroke-width:4"/>
+        <polygon points="229,193 229.5,182 220,186" fill="#6e7b88"/>
+        <path class="gnd" d="M218 215 H242 L230 227 Z"/>
+        <path class="wire" id="ib_wb" d="M70 167 H105 M145 167 H222 M180 167 V185 M180 225 V232"/>
+        <rect class="part" x="105" y="159" width="40" height="16"/><text x="100" y="152">Rb 10 кОм</text>
+        <rect class="part" x="172" y="185" width="16" height="40"/><text x="130" y="212">100 кОм</text>
+        <path class="gnd" d="M168 232 H192 L180 244 Z"/>
+        <text x="4" y="160" id="ib_vin_t">5 В</text><text x="4" y="180">сигнал</text>
+      </svg>
+      <div class="row"><span>Сигнал:</span><button id="ib_0">0 В</button><button id="ib_1">є</button>
+        <select id="ib_v" style="margin-left:10px"><option value="5" selected>5 В</option><option value="12">12 В</option><option value="24">24 В</option></select></div>
+      <div class="kv" id="ib_kv"></div>
+    </div>
+  </div>
+  <div class="grid mt" style="grid-template-columns: 1fr 1fr">
+    <div class="muted">Резистор бази рахуємо, як у 2.2: Ib = (Vвх - 0,7) / Rb. Для впевненого «0» на колекторі досить, щоб Ib · β було в 5-10 разів більше за струм колектора. 100 кОм між базою і емітером закриває транзистор, коли вхідний провід висить у повітрі.</div>
+    <pre><span class="c">// Б: полярність перевертаємо в одному місці</span>
+static bool signal_is_on(void)
+{
+    <span class="c">// NPN інвертує: сигнал є -> на піні 0</span>
+    return HAL_GPIO_ReadPin(SIG_GPIO_Port, SIG_Pin) == GPIO_PIN_RESET;
+}</pre>
+  </div>
+</section>
+
+<!-- 6 Level shifter -->
+<section class="slide">
+  <h2>Перетворювач рівнів 3,3 ↔ 5 В на одному MOSFET</h2>
+  <div class="grid" style="grid-template-columns: 1.3fr 1fr">
+    <div>
+      <svg viewBox="0 0 700 280" width="100%">
+        <text x="40" y="18">+3,3 В</text><text x="590" y="18">+5 В</text>
+        <path class="wire" d="M65 24 V45 M65 95 V150 M615 24 V45 M615 95 V150"/>
+        <rect class="part" x="53" y="45" width="24" height="50"/><text x="85" y="75">10 кОм</text>
+        <rect class="part" x="603" y="45" width="24" height="50"/><text x="540" y="75">10 кОм</text>
+        <path class="wire" id="ls_l" d="M20 150 H300"/>
+        <path class="wire" id="ls_r" d="M400 150 H680"/>
+        <text x="20" y="140">лінія 3,3 В (STM32)</text><text x="540" y="140">лінія 5 В (модуль)</text>
+        <path class="wire" id="ls_ch" d="M300 150 H310 M390 150 H400"/>
+        <path class="wire" d="M310 150 V140 H390 V150" style="stroke-dasharray:6 5"/>
+        <path class="wire" d="M310 128 H390" style="stroke-width:4"/>
+        <text x="360" y="105">BSS138 (N-MOSFET)</text><text x="293" y="175" class="m">S</text><text x="395" y="175" class="m">D</text>
+        <path class="wire" d="M350 128 V32 H65"/><text x="200" y="26">G на +3,3 В</text>
+        <path class="wire" id="ls_bd" d="M320 150 V200 H380 V150"/>
+        <polygon points="340,190 340,210 358,200" fill="none" stroke="#6e7b88" stroke-width="2"/>
+        <path class="wire" d="M358 190 V210"/><text x="320" y="230" class="m">вбудований діод</text>
+        <text x="20" y="200" id="ls_lv" class="big"></text><text x="540" y="200" id="ls_rv" class="big"></text>
+      </svg>
+      <div class="row">
+        <button id="ls_s0">Ніхто не тягне</button>
+        <button id="ls_s1">STM32 тягне до 0</button>
+        <button id="ls_s2">Модуль тягне до 0</button>
+      </div>
+      <p class="big" id="ls_res"></p>
+      <p id="ls_hint" class="muted" style="min-height:80px"></p>
+    </div>
+    <div class="card">
+      <h3>Який це MOSFET</h3>
+      <p style="margin-top:0">BSS138 - N-канальний MOSFET. Відкривається, коли затвор вище за витік (Vgs ≈ 1-1,5 В і більше), тому затвор на +3,3 В, а витік на лінії 3,3 В: поки лінія в «1», Vgs = 0 і транзистор закритий; лінію потягли до 0 - Vgs = 3,3 В, відкрився.</p>
+      <h3>Де це стоїть</h3>
+      <p style="margin-top:0">Синя платка «I²C level shifter» з чотирма каналами - це чотири такі MOSFET. Працює в обидва боки, тому годиться для I²C (обидві сторони тягнуть лінію до 0).</p>
+      <h3>Межа</h3>
+      <p style="margin-top:0">Фронт «0 → 1» робить резистор 10 кОм, і він повільний. Для I²C (100-400 кГц) вистачає. Для швидких сигналів (адресні світлодіоди WS2812, 800 кГц, SPI на мегагерцах) беруть мікросхему, наприклад 74AHCT125.</p>
+      <h3>Іноді перетворювач не потрібен</h3>
+      <p style="margin:0">Вхід STM32 з позначкою FT приймає 5 В напряму, а модуль на 5 В часто розуміє 3,3 В як «1» (поріг ≈ 2,0-2,5 В, дивимось datasheet модуля). ESP32-S3 5 В не витримує.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7 Reverse polarity -->
+<section class="slide">
+  <h2>Захист від переполюсовки</h2>
+  <div class="grid" style="grid-template-columns: 1.3fr 1fr">
+    <div>
+      <svg viewBox="0 0 700 260" width="100%">
+        <rect class="part" x="30" y="70" width="90" height="120" rx="8"/>
+        <text x="48" y="110" id="rp_bat_top" class="big">+</text><text x="48" y="175" id="rp_bat_bot" class="big">-</text>
+        <text x="40" y="60">12 В</text>
+        <path class="wire" id="rp_top" d="M120 100 H260 M440 100 H560"/>
+        <path class="wire" id="rp_bot" d="M120 160 H560"/>
+        <g id="rp_part"></g>
+        <rect class="part" x="560" y="80" width="110" height="100" rx="8"/><text x="575" y="125">Плата</text><text x="575" y="148" id="rp_load_v"></text>
+      </svg>
+      <div class="row">
+        <button id="rp_m0">Без захисту</button><button id="rp_m1">Діод</button><button id="rp_m2">Діод Шотткі</button><button id="rp_m3">P-MOSFET</button>
+      </div>
+      <div class="row">
+        <button id="rp_flip">Переплутати проводи</button>
+        <span style="margin-left:20px">Струм плати</span><input type="range" id="rp_i" min="0.1" max="3" step="0.1" value="1" style="width:220px"><output id="rp_i_o"></output>
+      </div>
+      <div class="kv mt" style="max-width:560px">
+        <span>Напруга на платі</span><b id="rp_v"></b>
+        <span>Втрати на захисті (тепло)</span><b id="rp_p"></b>
+      </div>
+      <p class="big" id="rp_res"></p>
+    </div>
+    <div>
+      <div class="card">
+        <h3 style="margin-top:0">Діод</h3>
+        <p style="margin-top:0">Просто і надійно, але «з'їдає» 0,7 В (Шотткі ≈ 0,35 В) і гріється.</p>
+        <h3>P-MOSFET у плюсовому проводі</h3>
+        <ol style="margin-top:0">
+          <li>Батарея підключена правильно: струм спершу йде через вбудований діод.</li>
+          <li>Затвор на землі, а витік уже під напругою - транзистор відкривається, і діод «закорочує» канал з опором у десятки мОм.</li>
+          <li>Переплутали: вбудований діод закритий, затвор вище за витік - транзистор закритий, струму немає.</li>
+        </ol>
+        <div class="note">Затвор MOSFET витримує обмежену напругу (часто ±20 В). Від 24 В і вище - стабілітрон 10-12 В між затвором і витоком і резистор у затвор.</div>
+      </div>
+        <div class="card mt">
+          <h3>Втрати, коли весь струм іде через захист</h3>
+          <p style="margin-top:0">Діод: P = I · 0,7 В. MOSFET: P = I² · Rds(on). Приклад для 30 мОм:</p>
+          <table class="tight">
+            <tr><th>Струм</th><th>Діод 0,7 В</th><th>P-MOSFET 30 мОм</th><th>Падіння</th></tr>
+              <tr><td>1 А</td><td>0,7 Вт</td><td>30 мВт</td><td>30 мВ</td></tr>
+            <tr><td>2 А</td><td>1,4 Вт</td><td>120 мВт</td><td>60 мВ</td></tr>
+            <tr><td>3 А</td><td>2,1 Вт</td><td>270 мВт</td><td>90 мВ</td></tr>
+          </table>
+          <p class="muted" style="margin-bottom:0">Струм удвічі більший - втрати на MOSFET учетверо більші. Rds(on) беремо з datasheet при нашій напрузі затвор-витік: чим вона менша, тим більший опір.</p>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 Power latch -->
+<section class="slide">
+  <h2>Кнопка ввімкнення: MCU сам тримає своє живлення</h2>
+  <div class="grid" style="grid-template-columns: 1.3fr 1fr">
+    <div>
+      <svg viewBox="0 0 700 320" width="100%">
+        <text x="20" y="45">Батарея</text>
+        <path class="wire" id="pl_bat" d="M90 40 H300 V70"/>
+        <rect id="pl_fet" class="part" x="270" y="70" width="60" height="60" rx="6"/>
+        <text x="276" y="105">P-MOS</text>
+        <text x="305" y="64" class="m">S</text><text x="305" y="146" class="m">D</text><text x="255" y="95" class="m">G</text>
+        <path class="wire" id="pl_out" d="M300 130 V165 H420"/>
+        <rect class="part" x="420" y="135" width="250" height="65" rx="8"/>
+        <text x="435" y="162">Стабілізатор 3,3 В + MCU</text><text x="435" y="186" id="pl_mcu"></text>
+        <path class="wire" d="M180 40 V52 M180 88 V100"/>
+        <rect class="part" x="170" y="52" width="20" height="36"/><text x="100" y="75">100 кОм</text>
+        <path class="wire" id="pl_gate" d="M180 100 H270 M180 100 V205"/>
+        <path class="wire" id="pl_btn" d="M180 205 H90 V222 L74 246 M90 250 V290"/><text x="18" y="240">кнопка</text>
+        <path class="gnd" d="M78 290 H102 L90 302 Z"/>
+        <path class="wire" id="pl_nc" d="M180 205 V225 L172 240 M172 262 L180 277 V290"/>
+        <path class="wire" d="M172 234 V268" style="stroke-width:4"/>
+        <path class="gnd" d="M168 290 H192 L180 302 Z"/><text x="196" y="285">NPN</text>
+        <path class="wire" id="pl_hold" d="M172 251 H250 M290 251 H480 V200"/>
+        <rect class="part" x="250" y="243" width="40" height="16"/><text x="248" y="236">10 кОм</text>
+        <text x="490" y="235">пін HOLD</text>
+      </svg>
+      <div class="row">
+        <button id="pl_btnv" class="pushbtn">Утримувати кнопку</button>
+        <button id="pl_off">MCU: HOLD = 0 (вимкнутись)</button>
+        <label style="margin-left:10px"><input type="checkbox" id="pl_forget">забули виставити HOLD у коді</label>
+      </div>
+      <p class="big" id="pl_res"></p>
+      <p class="muted" id="pl_hint" style="min-height:52px"></p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Як це працює</h3>
+        <ol style="margin-top:0">
+          <li>Вимкнено: 100 кОм тримає затвор на рівні батареї, P-MOSFET закритий, струм - мікроампери.</li>
+          <li>Натиснули кнопку: затвор на землі, транзистор відкрився, MCU стартує.</li>
+          <li>Перше, що робить код, - HOLD = 1. NPN тепер сам тримає затвор на землі.</li>
+          <li>Кнопку відпустили - живлення лишається.</li>
+          <li>Вимкнення: MCU робить HOLD = 0 і зникає сам.</li>
+        </ol>
+          <pre><span class="c">// перші рядки main(), ще до всього іншого</span>
+HAL_GPIO_WritePin(HOLD_GPIO_Port, HOLD_Pin, GPIO_PIN_SET);</pre>
+      </div>
+        <div class="card mt">
+          <h3 style="margin-top:0">Втрати на P-MOSFET</h3>
+          <p style="margin-top:0">Увесь струм іде через транзистор: P = I² · Rds(on). Від батареї 3,7 В затвор відкритий лише на 3-4 В, тому опір більший, ніж на першій сторінці datasheet (там часто при 10 В). Приклад для 60 мОм:</p>
+          <table class="tight">
+            <tr><th>Струм</th><th>Втрати</th><th>Падіння</th></tr>
+            <tr><td>0,1 А (MCU, датчики)</td><td>0,6 мВт</td><td>6 мВ</td></tr>
+            <tr><td>0,5 А (Wi-Fi, LED)</td><td>15 мВт</td><td>30 мВ</td></tr>
+            <tr><td>2 А (мотор)</td><td>240 мВт</td><td>120 мВ</td></tr>
+          </table>
+          <p class="muted" style="margin-bottom:0">Обираємо MOSFET з Rds(on), вказаним при Vgs = 2,5 В. Корпус SOT-23 розсіює лише кілька сотень мВт.</p>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 Cheat sheet -->
+<section class="slide">
+  <h2>Шпаргалка: задача → схема</h2>
+  <table>
+    <tr><th>Задача</th><th>Схема</th><th>Головне правило</th></tr>
+    <tr><td>Кнопка брязкотить</td><td>RC-фільтр (R1, R2, C) + вхід зі Шміттом</td><td>τ = R1 · C ≈ 5-10 мс, R2 &lt; 0,4 · R1, C біля піна; програмний debounce лишається</td></tr>
+    <tr><td>Повільний або шумний сигнал</td><td>Тригер Шмітта (у STM32 вбудований, для ESP32-S3 - 74HC14)</td><td>Два пороги замість одного</td></tr>
+    <tr><td>Перевернути сигнал / прийняти 5-24 В</td><td>NPN-інвертор</td><td>Rb на вході, 100 кОм база-емітер, полярність в одній функції коду</td></tr>
+    <tr><td>Повільна шина 3,3 ↔ 5 В (I²C)</td><td>BSS138 + дві підтяжки</td><td>Для швидких сигналів - мікросхема (74AHCT125)</td></tr>
+    <tr><td>Переплутані проводи живлення</td><td>Діод (просто) або P-MOSFET (без втрат)</td><td>Стабілітрон на затвор від 24 В</td></tr>
+    <tr><td>Кнопка ввімкнення / самовимкнення</td><td>P-MOSFET + NPN + кнопка</td><td>HOLD = 1 - перший рядок коду</td></tr>
+  </table>
+  <p class="muted mt">Джерела: J. Ganssle, «A Guide to Debouncing»; STM32F401xB/C datasheet (DS9716), розділ «I/O port characteristics»; NXP AN10441 «Level shifting techniques in I²C-bus design»; TI SLVA139 «Reverse current/battery protection circuits».</p>
+</section>
+
+<nav>
+  <button id="prev">←</button><button id="next">→</button>
+  <div class="progress"><div id="prog"></div></div>
+  <span id="cnt"></span>
+</nav>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 0) => v.toLocaleString("uk-UA", { maximumFractionDigits: d, minimumFractionDigits: d });
+const cls = (el, c) => { el.classList.remove("ok", "warn", "bad"); if (c) el.classList.add(c); };
+const C = { line: "#2c3742", muted: "#8b98a5", text: "#e6edf3", accent: "#4fb3ff", ok: "#3fb950", warn: "#d29922", bad: "#f85149", cur: "#ffd33d" };
+const live = (id, on, hot) => { const e = $(id); e.classList.toggle("live", !!on && !hot); e.classList.toggle("hot", !!hot); };
+
+/* ---------- навігація ---------- */
+const slides = [...document.querySelectorAll(".slide")];
+let cur = 0;
+function show(n) {
+  cur = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle("active", i === cur));
+  $("prog").style.width = ((cur + 1) / slides.length) * 100 + "%";
+  $("cnt").textContent = cur + 1 + " / " + slides.length;
+  history.replaceState(null, "", "#" + (cur + 1));
+}
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT"].includes(document.activeElement.tagName) && e.key.startsWith("Arrow")) return;
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  if (["ArrowLeft", "PageUp"].includes(e.key)) show(cur - 1);
+  if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+document.querySelectorAll("button").forEach((b) => b.addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); }));
+$("prev").onclick = () => show(cur - 1);
+$("next").onclick = () => show(cur + 1);
+
+/* ---------- модель кнопки з RC (спільна для слайдів 2 і 3) ---------- */
+const VDD = 3.3;
+const VIL_DS = 0.3 * VDD, VIH_DS = 0.7 * VDD;     /* гарантовано datasheet */
+const SM_LO = 1.45, SM_HI = 1.85;                   /* модель реальних порогів Шмітта */
+const T_END = 0.060, DT = 5e-6, T_PRESS = 0.005, T_RELEASE = 0.035;
+
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+/* контакт: true = замкнено; брязкіт на натисканні (b мс) і на відпусканні (b/2 мс) */
+function makeContact(bounceMs, seed) {
+  const r = rng(seed), ev = [];
+  const chatter = (t0, dur, endClosed) => {
+    let t = t0, st = endClosed;
+    const list = [];
+    while (t < t0 + dur) { list.push(t); t += 0.00005 + r() * 0.0008; }
+    list.forEach((tt, i) => ev.push([tt, (i % 2 === 0) === endClosed]));
+    ev.push([t0 + dur, endClosed]);
+  };
+  ev.push([0, false]);
+  if (bounceMs > 0) chatter(T_PRESS, bounceMs / 1000, true); else ev.push([T_PRESS, true]);
+  if (bounceMs > 0) chatter(T_RELEASE, bounceMs / 2000, false); else ev.push([T_RELEASE, false]);
+  ev.sort((a, b) => a[0] - b[0]);
+  return (t) => { let st = false; for (const [tt, s] of ev) { if (tt <= t) st = s; else break; } return st; };
+}
+
+function simulate(o) {
+  const n = Math.round(T_END / DT), sw = makeContact(o.bounce, o.seed), r = rng(o.seed * 7 + 3);
+  const v = new Float32Array(n), contact = new Uint8Array(n), dig = new Uint8Array(n);
+  let V = VDD, nz = 0, out = 1, falls = 0, tPress = null, tRel = null;
+  const lo = o.schmitt ? SM_LO : 1.65, hi = o.schmitt ? SM_HI : 1.65;
+  for (let i = 0; i < n; i++) {
+    const t = i * DT, closed = sw(t);
+    let Vinf, tau;
+    if (closed) {
+      Vinf = 0; tau = o.c * o.r2;                 /* точка A = 0 В, C розряджається через R2 */
+    } else { Vinf = VDD; tau = o.c * (o.r1 + o.r2); }
+    V = tau <= 0 ? Vinf : Vinf + (V - Vinf) * Math.exp(-DT / tau);
+    nz += ((r() * 2 - 1) * o.noise - nz) * 0.12;            /* шум із обмеженою смугою */
+    const vm = V + nz * 2.2;
+    if (out === 1 && vm < lo) { out = 0; falls++; if (tPress === null && t >= T_PRESS) tPress = t - T_PRESS; }
+    else if (out === 0 && vm > hi) { out = 1; if (t >= T_RELEASE && tRel === null) tRel = t - T_RELEASE; }
+    if (out === 0 && t < T_RELEASE) tRel = null;
+    v[i] = vm; contact[i] = closed ? 1 : 0; dig[i] = out;
+  }
+  return { v, contact, dig, falls, tPress, tRel, lo, hi };
+}
+
+function drawSim(cv, s, showDs) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, n = s.v.length;
+  g.clearRect(0, 0, W, H);
+  const L = 60, R = W - 20, x = (i) => L + (i / (n - 1)) * (R - L);
+  const lane = (y0, h, arr, col, label) => {
+    g.fillStyle = C.muted; g.font = "14px system-ui"; g.fillText(label, 6, y0 + h / 2 + 5);
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i < n; i += 4) { const y = y0 + (arr[i] ? 0 : h); i ? g.lineTo(x(i), y) : g.moveTo(x(i), y); }
+    g.stroke();
+  };
+  lane(10, 22, s.contact.map((c) => 1 - c), C.warn, "контакт");
+  /* напруга */
+  const y0 = 60, h = 200, yv = (v) => y0 + h - (v / VDD) * h;
+  g.strokeStyle = C.line; g.lineWidth = 1;
+  [0, 1, 2, 3].forEach((v) => { g.beginPath(); g.moveTo(L, yv(v)); g.lineTo(R, yv(v)); g.stroke(); g.fillStyle = C.muted; g.fillText(v + " В", 14, yv(v) + 5); });
+  const hline = (v, col, txt, dash) => { g.strokeStyle = col; g.setLineDash(dash || []); g.beginPath(); g.moveTo(L, yv(v)); g.lineTo(R, yv(v)); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.fillText(txt, R - 230, yv(v) - 5); };
+  if (showDs) { hline(VIH_DS, C.muted, "«1» гарантовано вище 2,3 В", [3, 4]); hline(VIL_DS, C.muted, "«0» гарантовано нижче 1,0 В", [3, 4]); }
+  if (s.lo === s.hi) hline(s.lo, C.cur, "один поріг 1,65 В");
+  else { hline(s.hi, C.cur, "поріг вгору"); hline(s.lo, C.cur, "поріг вниз"); }
+  g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i < n; i += 2) { const y = yv(Math.max(-0.2, Math.min(3.5, s.v[i]))); i ? g.lineTo(x(i), y) : g.moveTo(x(i), y); }
+  g.stroke();
+  
+  lane(H - 52, 26, s.dig, C.ok, "MCU бачить");
+  /* шкала часу */
+  g.fillStyle = C.muted;
+  for (let ms = 0; ms <= 60; ms += 10) g.fillText(ms + " мс", x((ms / 60) * (n - 1)) - 14, H - 6);
+}
+
+const R1S = [4700, 10000, 22000, 47000], R1N = ["4,7 кОм", "10 кОм", "22 кОм", "47 кОм"];
+const R2S = [0, 100, 330, 1000, 2200, 3300, 4700, 10000], R2N = ["немає", "100 Ом", "330 Ом", "1 кОм", "2,2 кОм", "3,3 кОм", "4,7 кОм", "10 кОм"];
+const CS = [0, 10e-9, 100e-9, 220e-9, 470e-9, 1e-6, 2.2e-6, 4.7e-6], CN = ["немає", "10 нФ", "100 нФ", "220 нФ", "470 нФ", "1 мкФ", "2,2 мкФ", "4,7 мкФ"];
+const ms = (t) => t === null ? "-" : fmt(t * 1000, 1) + " мс";
+let rcSeed = 11;
+function rcUpdate() {
+  const r1 = R1S[$("rc_r1").value], r2 = R2S[$("rc_r2").value], c = CS[$("rc_c").value], b = +$("rc_b").value;
+  $("rc_r1_o").textContent = R1N[$("rc_r1").value]; $("rc_r2_o").textContent = R2N[$("rc_r2").value];
+  $("rc_c_o").textContent = CN[$("rc_c").value]; $("rc_b_o").textContent = fmt(b, 1) + " мс";
+  const s = simulate({ r1, r2, c, bounce: b, seed: rcSeed, noise: 0.02, schmitt: true });
+  drawSim($("rc_cv"), s, true);
+  $("rc_tc").textContent = c ? fmt((r1 + r2) * c * 1000, 2) + " мс" : "-";
+  $("rc_td").textContent = c && r2 ? fmt(c * r2 * 1000, 2) + " мс" : c ? "≈ 0 (розряд через контакт)" : "-";
+  $("rc_vlow").textContent = !c ? "-" : r2 ? fmt(VDD / r2 * 1000, 1) + " мА" : "не обмежений";
+  cls($("rc_vlow"), !c ? "" : r2 >= 100 ? "ok" : "bad");
+  $("rc_n").textContent = s.falls; cls($("rc_n"), s.falls === 1 ? "ok" : "bad");
+  $("rc_dp").textContent = ms(s.tPress); $("rc_dr").textContent = ms(s.tRel);
+  let m, k;
+  if (c === 0) { m = "Без конденсатора кожен стрибок контакту - окреме переривання."; k = "bad"; }
+  else if (r2 === 0) { m = "Без R2 конденсатор розряджається прямо через контакт: імпульс струму обмежує лише опір контакту, і з часом він палить контакти кнопки."; k = "warn"; }
+  else if (s.falls > 1) { m = "τ замале для такого брязкоту: напруга встигає перетнути поріг кілька разів."; k = "warn"; }
+  else if (s.tPress !== null && s.tPress > 0.02) { m = "Брязкіт прибрано, але реакція повільна. Перевір, чи вкладаєшся в бюджет затримки."; k = "warn"; }
+  else { m = "Одне натискання - одне переривання. τ підібрано під цей брязкіт."; k = "ok"; }
+  $("rc_msg").textContent = m; cls($("rc_msg"), k);
+}
+["rc_r1", "rc_r2", "rc_c", "rc_b"].forEach((id) => $(id).oninput = rcUpdate);
+$("rc_new").onclick = () => { rcSeed++; rcUpdate(); };
+rcUpdate();
+
+const SMC = [100e-9, 1e-6, 4.7e-6], SMCN = ["100 нФ", "1 мкФ", "4,7 мкФ"];
+let smSeed = 5;
+function smUpdate() {
+  const c = SMC[$("sm_c").value], noise = +$("sm_noise").value / 1000, on = $("sm_on").checked;
+  $("sm_c_o").textContent = SMCN[$("sm_c").value]; $("sm_noise_o").textContent = $("sm_noise").value + " мВ";
+  const s = simulate({ r1: 10000, r2: 3300, c, bounce: 5, seed: smSeed, noise, schmitt: on });
+  drawSim($("sm_cv"), s, false);
+  $("sm_n").textContent = "Переривань по спаду: " + s.falls; cls($("sm_n"), s.falls === 1 ? "ok" : "bad");
+  $("sm_hint").textContent = on
+    ? (s.falls === 1 ? "Між порогами рішення не змінюється - шум не смикає вхід." : "Шум більший за гістерезис: допомагає менший шум (екран, коротший провід) або програмний debounce.")
+    : (s.falls === 1 ? "Шуму мало - пощастило. Додай шум або збільш C." : "Один поріг: повільний фронт + шум = кілька переривань, хоча RC стоїть.");
+}
+["sm_c", "sm_noise", "sm_on"].forEach((id) => $(id).oninput = smUpdate);
+$("sm_new").onclick = () => { smSeed++; smUpdate(); };
+smUpdate();
+
+/* ---------- 5. NPN-інвертор ---------- */
+let iaIn = 0, ibIn = 0;
+function iaUpdate() {
+  $("ia_0").classList.toggle("on", iaIn === 0); $("ia_1").classList.toggle("on", iaIn === 1);
+  const ib = (3.3 - 0.7) / 1000, icMax = 3.3 / 220;
+  const ledOn = iaIn === 0;
+  $("ia_ledv").classList.toggle("on", ledOn);
+  $("ia_led").setAttribute("fill", ledOn ? "#ff5a4a" : "#2a1a1a");
+  live("ia_wb", iaIn); live("ia_wc", iaIn); live("ia_w1", true); live("ia_wl", ledOn);
+  $("ia_kv").innerHTML = iaIn
+    ? `<span>Транзистор</span><b class="ok">відкритий, колектор ≈ 0,1 В</b><span>Струм бази (3,3 - 0,7) / 1 кОм</span><b>${fmt(ib * 1000, 1)} мА</b><span>Струм через Rc у транзистор</span><b class="warn">${fmt(icMax * 1000, 0)} мА - плата за інверсію</b>`
+    : `<span>Транзистор</span><b>закритий</b><span>Струм LED (3,3 - 2,0) / 220 Ом</span><b class="ok">${fmt((3.3 - 2) / 220 * 1000, 1)} мА</b><span>Струм бази</span><b>0</b>`;
+}
+function ibUpdate() {
+  $("ib_0").classList.toggle("on", ibIn === 0); $("ib_1").classList.toggle("on", ibIn === 1);
+  const vin = +$("ib_v").value; $("ib_vin_t").textContent = vin + " В";
+  const ibA = ibIn ? Math.max(0, (vin - 0.7) / 10000 - 0.7 / 100000) : 0;
+  live("ib_wb", ibIn); live("ib_wc", ibIn); live("ib_wo", !ibIn); live("ib_w1", true);
+  $("ib_kv").innerHTML = `<span>Струм бази</span><b>${fmt(ibA * 1000, 2)} мА</b>` +
+    `<span>Пін MCU читає</span><b class="${ibIn ? "ok" : ""}">${ibIn ? "0 (сигнал є)" : "1 (сигналу немає)"}</b>` +
+    `<span>Напруга на піні</span><b>${ibIn ? "≈ 0,1 В" : "3,3 В"} - безпечно за будь-якого входу</b>` +
+    `<span>Тепло в Rb</span><b>${fmt(ibIn ? (vin - 0.7) ** 2 / 10000 * 1000 : 0, 1)} мВт</b>`;
+}
+$("ia_0").onclick = () => { iaIn = 0; iaUpdate(); }; $("ia_1").onclick = () => { iaIn = 1; iaUpdate(); };
+$("ib_0").onclick = () => { ibIn = 0; ibUpdate(); }; $("ib_1").onclick = () => { ibIn = 1; ibUpdate(); };
+$("ib_v").onchange = ibUpdate;
+iaUpdate(); ibUpdate();
+
+/* ---------- 6. Перетворювач рівнів ---------- */
+const LS = [
+  { l: 3.3, r: 5, vgs: "0 В", fet: "закритий", hint: "Затвор і витік обидва на 3,3 В, Vgs = 0. Транзистор закритий, кожна сторона тримає свою «1» своїм резистором: 3,3 В зліва, 5 В справа." },
+  { l: 0, r: 0, vgs: "3,3 В", fet: "відкритий", hint: "STM32 тягне ліву лінію до 0. Тепер Vgs = 3,3 В - транзистор відкрився і тягне до 0 і праву лінію. Модуль бачить «0»." },
+  { l: 0, r: 0, vgs: "3,3 В", fet: "спершу діод, потім відкритий", hint: "Модуль тягне праву лінію до 0. Спершу через вбудований діод ліва лінія опускається до ≈0,7 В, Vgs стає ≈2,6 В - транзистор відкривається і доводить ліву лінію до 0. STM32 бачить «0»." },
+];
+function lsSet(k) {
+  const s = LS[k];
+  ["ls_s0", "ls_s1", "ls_s2"].forEach((id, i) => $(id).classList.toggle("on", i === k));
+  live("ls_l", s.l > 0); live("ls_r", s.r > 0); live("ls_ch", k > 0); live("ls_bd", k === 2);
+  $("ls_lv").textContent = fmt(s.l, 1) + " В"; $("ls_rv").textContent = fmt(s.r, 0) + " В";
+  $("ls_res").textContent = "Vgs = " + s.vgs + " · MOSFET " + s.fet;
+  $("ls_hint").textContent = s.hint;
+}
+[0, 1, 2].forEach((k) => $("ls_s" + k).onclick = () => lsSet(k));
+lsSet(0);
+
+/* ---------- 7. Переполюсовка ---------- */
+const RP = [
+  { name: "без захисту", drop: () => 0 },
+  { name: "діод", drop: () => 0.7 },
+  { name: "діод Шотткі", drop: () => 0.35 },
+  { name: "P-MOSFET", drop: (i) => i * 0.03 },
+];
+let rpMode = 3, rpRev = false;
+function rpUpdate() {
+  [0, 1, 2, 3].forEach((k) => $("rp_m" + k).classList.toggle("on", k === rpMode));
+  const i = +$("rp_i").value; $("rp_i_o").textContent = fmt(i, 1) + " А";
+  $("rp_bat_top").textContent = rpRev ? "-" : "+"; $("rp_bat_bot").textContent = rpRev ? "+" : "-";
+  $("rp_flip").classList.toggle("on", rpRev);
+  let part = "";
+  if (rpMode === 0) part = `<path class="wire" id="rp_mid" d="M260 100 H440"/>`;
+  else if (rpMode === 3) part = `<path class="wire" id="rp_mid" d="M260 100 H320 M380 100 H440"/><path class="wire" d="M322 88 H378" style="stroke-width:4"/><path class="wire" d="M350 88 V60"/><text x="335" y="52">P-MOSFET</text><path class="wire" d="M350 60 H470 V160"/><text x="462" y="140" class="m" text-anchor="end">затвор на землю</text>`;
+  else part = `<path class="wire" id="rp_mid" d="M260 100 H330 M370 100 H440"/><polygon points="330,85 330,115 365,100" class="part"/><path class="wire" d="M368 85 V115"/><text x="325" y="72">${RP[rpMode].name}</text>`;
+  $("rp_part").innerHTML = part;
+  let v, p, res, k;
+  if (!rpRev) { const d = RP[rpMode].drop(i); v = 12 - d; p = d * i; res = "Працює. " + (rpMode === 0 ? "Але захисту немає." : "Втрати " + fmt(p, 2) + " Вт."); k = rpMode === 0 ? "warn" : p > 0.5 ? "warn" : "ok"; }
+  else if (rpMode === 0) { v = -12; p = 0; res = "Плата отримала -12 В: стабілізатор, MCU і конденсатори горять."; k = "bad"; }
+  else { v = 0; p = 0; res = "Струму немає - плата ціла. Поміняй проводи і все запрацює."; k = "ok"; }
+  live("rp_top", true, rpRev && rpMode === 0); live("rp_bot", true, rpRev && rpMode === 0);
+  const mid = $("rp_mid"); if (mid) { mid.classList.toggle("live", v > 0); mid.classList.toggle("hot", v < 0); }
+  $("rp_v").textContent = fmt(v, 2) + " В"; cls($("rp_v"), v < 0 ? "bad" : null);
+  $("rp_load_v").textContent = fmt(v, 2) + " В";
+  $("rp_p").textContent = fmt(p, 2) + " Вт"; cls($("rp_p"), p > 0.5 ? "warn" : null);
+  $("rp_res").textContent = res; cls($("rp_res"), k);
+}
+[0, 1, 2, 3].forEach((k) => $("rp_m" + k).onclick = () => { rpMode = k; rpUpdate(); });
+$("rp_flip").onclick = () => { rpRev = !rpRev; rpUpdate(); };
+$("rp_i").oninput = rpUpdate;
+rpUpdate();
+
+/* ---------- 8. Самоутримання живлення ---------- */
+const pl = { btn: false, hold: false, powered: false, bootAt: null };
+const BOOT_MS = 400;
+function plTick() {
+  const now = performance.now();
+  const gateLow = pl.btn || (pl.hold && pl.powered);
+  const wasPowered = pl.powered;
+  pl.powered = gateLow;
+  if (pl.powered && !wasPowered) pl.bootAt = now;
+  if (!pl.powered) { pl.hold = false; pl.bootAt = null; }
+  const booted = pl.powered && pl.bootAt !== null && now - pl.bootAt >= BOOT_MS;
+  if (booted && !pl.hold && !$("pl_forget").checked && pl.bootAt !== -1) pl.hold = true;
+  live("pl_bat", true); live("pl_out", pl.powered); $("pl_fet").style.stroke = pl.powered ? C.accent : "";
+  live("pl_gate", true); live("pl_btn", pl.btn); live("pl_nc", pl.hold); live("pl_hold", pl.hold);
+  $("pl_gate").classList.toggle("live", !gateLow);
+  $("pl_mcu").textContent = !pl.powered ? "вимкнено" : booted ? "працює, HOLD = " + (pl.hold ? "1" : "0") : "стартує...";
+  let res, k, hint;
+  if (!pl.powered) { res = "Вимкнено: P-MOSFET закритий"; k = null; hint = "100 кОм тримає затвор на рівні батареї. Від батареї йдуть лише мікроампери витоку."; }
+  else if (pl.btn && !booted) { res = "Кнопка відкрила транзистор, MCU стартує"; k = "warn"; hint = "Поки код не виставив HOLD, живлення тримає тільки палець."; }
+  else if (pl.btn && !pl.hold) { res = "MCU працює, але HOLD = 0"; k = "warn"; hint = "Відпусти кнопку - і пристрій вимкнеться."; }
+  else if (pl.hold && pl.btn) { res = "HOLD = 1: NPN тримає затвор на землі"; k = "ok"; hint = "Тепер кнопку можна відпускати."; }
+  else { res = "Працює без кнопки: MCU тримає себе сам"; k = "ok"; hint = "Щоб вимкнутись, MCU робить HOLD = 0 (наприклад, після 5 хв бездіяльності або довгого натискання)."; }
+  $("pl_res").textContent = res; cls($("pl_res"), k); $("pl_hint").textContent = hint;
+}
+const plDown = (e) => { e.preventDefault(); pl.btn = true; $("pl_btnv").classList.add("down"); };
+const plUp = () => { pl.btn = false; $("pl_btnv").classList.remove("down"); };
+$("pl_btnv").addEventListener("pointerdown", plDown);
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("pl_btnv").addEventListener(ev, plUp));
+$("pl_off").onclick = () => { pl.hold = false; if (pl.powered) pl.bootAt = -1; };
+setInterval(plTick, 50);
+
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>

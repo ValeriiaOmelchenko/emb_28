@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Урок 2.5 - Таймери, лічильники та дільники</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #1a2129; --line: #2c3742; --text: #e6edf3; --muted: #8b98a5;
+    --accent: #4fb3ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --cur: #ffd33d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .slide { display: none; position: absolute; inset: 0 0 48px 0; padding: 32px 56px; overflow: auto; }
+  .slide.active { display: block; }
+  h1 { font-size: 44px; margin: 0 0 12px; font-weight: 600; }
+  h2 { font-size: 30px; margin: 0 0 16px; font-weight: 600; color: var(--accent); }
+  h3 { font-size: 20px; margin: 0 0 8px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+  .mt { margin-top: 16px; }
+  .ctrl { display: grid; grid-template-columns: 230px 1fr 90px; gap: 10px; align-items: center; margin: 8px 0; }
+  .ctrl output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); transform: scale(1.2); margin-right: 6px; }
+  select, button { background: #222c36; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #001; border-color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .big { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 15px; border: 1px solid currentColor; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+  .kv b { font-weight: 500; }
+  svg text { fill: var(--text); font: 14px system-ui, sans-serif; }
+  canvas { width: 100%; background: #0b1015; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: #0b1015; border-top: 1px solid var(--line); }
+  nav .progress { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  nav .progress div { height: 100%; background: var(--accent); transition: width .2s; }
+  nav span { color: var(--muted); font-size: 15px; min-width: 70px; text-align: right; }
+  .note { border-left: 3px solid var(--warn); padding: 6px 14px; background: #2a2414; border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .lead { font-size: 22px; color: var(--muted); max-width: 950px; }
+  ul, ol { margin: 6px 0; padding-left: 22px; } li { margin: 4px 0; }
+  code { background: #222c36; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #0b1015; border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px; margin: 0;
+    font: 14.5px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; overflow: auto; }
+  pre .ln { display: block; padding: 0 8px; border-radius: 4px; white-space: pre; border: 1px solid transparent; }
+  pre .ln.hl { background: #3a3214; border-color: var(--cur); }
+  pre .ln.hlisr { background: #142a3a; border-color: var(--accent); }
+  pre .c { color: #6a7f92; }
+  .stack { display: flex; flex-direction: column-reverse; gap: 4px; min-height: 120px; padding: 8px;
+    border: 1px dashed var(--line); border-radius: 8px; }
+  .stack div { background: #2b2412; border: 1px solid var(--warn); border-radius: 5px; padding: 3px 10px; font-size: 15px; }
+  .log { font: 14px/1.5 ui-monospace, Consolas, monospace; background: #0b1015; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; height: 180px; overflow: hidden; }
+  .log div { white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font: 15px ui-monospace, Consolas, monospace; padding: 6px 12px; }
+  .chip.ok { border-color: var(--ok); color: var(--ok); }
+  .chip.warn { border-color: var(--warn); color: var(--warn); }
+  .chip.bad { border-color: var(--bad); color: var(--bad); }
+  .pins { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; }
+  .pins button { padding: 5px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pins button.safe { border-color: var(--ok); }
+  .pins button.caution { border-color: var(--warn); color: var(--warn); }
+  .pins button.avoid { border-color: var(--bad); color: var(--bad); }
+  .pins button.none { opacity: .25; cursor: default; }
+  .pins button.sel { outline: 2px solid var(--text); }
+  .led { width: 54px; height: 54px; border-radius: 50%; background: #2a1a1a; border: 2px solid #444; transition: all .05s; }
+  .led.on { background: #ff5a4a; box-shadow: 0 0 22px #ff5a4a; border-color: #ff8a7a; }
+  .led.g.on { background: #3fd96a; box-shadow: 0 0 22px #3fd96a; border-color: #8af0a5; }
+  .pushbtn { width: 120px; height: 120px; border-radius: 50%; font-size: 18px; background: #2b3644; border: 3px solid #556; user-select: none; }
+  .pushbtn.down { background: #1a222b; transform: scale(.95); border-color: var(--accent); }
+  .bar { height: 22px; background: #0b1015; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); transition: width .1s; }
+  .odo { font: 600 54px ui-monospace, Consolas, monospace; letter-spacing: 4px; font-variant-numeric: tabular-nums; }
+  .clock { font: 600 40px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  table.sel tr { cursor: pointer; }
+  table.sel tr.hl td { background: #142a3a; }
+  .hide { display: none !important; }
+  input[type=number] { background: #222c36; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; width: 130px; }
+</style>
+</head>
+<body>
+
+<!-- 1 Title -->
+<section class="slide">
+  <div style="margin-top:10vh">
+    <p class="muted">Embedded курс · Модуль 2 · Урок 2.5</p>
+    <h1>Таймери, лічильники та дільники</h1>
+    <p class="lead">Як MCU відміряє час сам. Тактова частота → дільник → лічильник → подія. Формула частоти, переповнення, режим «рахувати до еталона» (CTC), таймерна ISR і watchdog.</p>
+    <p class="muted">ESP32-S3 · ESP-IDF · C17 &nbsp;|&nbsp; STM32F401 BlackPill · HAL</p>
+    <p class="muted" style="margin-top:40px">← → або пробіл - гортати · клавіша F - на весь екран</p>
+  </div>
+</section>
+
+<!-- 2 Jitter -->
+<section class="slide">
+  <h2>Проблема: час, перевірений у циклі, «плаває»</h2>
+  <div class="grid" style="grid-template-columns: 1.7fr 1fr">
+    <div>
+      <canvas id="jt_cv" width="1100" height="270"></canvas>
+      <p class="muted" style="margin:8px 0 0">Хочемо подію рівно кожні 500 мс. Пунктир - ідеальні моменти. Цикл помічає, що час настав, лише коли дійде до перевірки.</p>
+    </div>
+    <div class="card">
+      <div class="ctrl"><label>Важка робота в циклі (до)</label><input type="range" id="jt_work" min="0" max="400" step="10" value="150"><output id="jt_work_o"></output></div>
+      <div class="row"><label><input type="checkbox" id="jt_acc"><code>last += PERIOD</code> замість <code>last = now</code></label></div>
+      <div class="row"><button id="jt_new">Нова серія</button></div>
+      <p class="big" id="jt_loop"></p>
+      <p class="big ok" id="jt_hw"></p>
+      <p class="muted" id="jt_hint"></p>
+    </div>
+  </div>
+  <div class="grid3 mt">
+    <div class="card"><h3>1. Джитер</h3>Інтервал то 500, то 610 мс: залежить від того, на якому рядку був цикл.</div>
+    <div class="card"><h3>2. Роздільність</h3>Рахуючи в мілісекундах, 50 мкс не відміряти. Апаратний таймер рахує такти по 12,5 нс.</div>
+    <div class="card"><h3>3. Сон</h3>Сплячий процесор не крутить цикл. Таймер рахує далі і може його розбудити.</div>
+  </div>
+</section>
+
+<!-- 3 Anatomy -->
+<section class="slide">
+  <h2>Анатомія таймера: від такту до переривання</h2>
+  <div class="grid" style="grid-template-columns: 1.6fr 1fr">
+    <div>
+      <canvas id="an_cv" width="1100" height="360"></canvas>
+      <p class="muted" style="margin:8px 0 0">Сповільнено в мільйони разів. Справжній такт ESP32-S3 - 80 МГц, STM32F401 - до 84 МГц.</p>
+    </div>
+    <div class="card">
+      <div class="ctrl"><label>Дільник (пропускає кожен N-й)</label><input type="range" id="an_psc" min="1" max="8" value="4"><output id="an_psc_o"></output></div>
+      <div class="ctrl"><label>Стеля лічильника</label><input type="range" id="an_arr" min="2" max="15" value="7"><output id="an_arr_o"></output></div>
+      <div class="ctrl"><label>Швидкість анімації</label><input type="range" id="an_spd" min="1" max="20" value="6"><output id="an_spd_o"></output></div>
+      <p class="big" id="an_f"></p>
+      <div class="kv">
+        <span>Тактів пройшло</span><b id="an_clk"></b>
+        <span>Переривань</span><b id="an_irq" class="ok"></b>
+      </div>
+      <h3 class="mt">Три ручки керування</h3>
+      <ul style="margin:0">
+        <li>Дільник - як швидко рахувати.</li>
+        <li>Стеля / еталон - до скількох рахувати.</li>
+        <li>Подія - що робити, коли дорахував: переривання, перемкнути пін, нічого.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4 Counter width -->
+<section class="slide">
+  <h2>Лічильник: розрядність задає «стелю»</h2>
+  <div class="grid" style="grid-template-columns: 1.3fr 1fr">
+    <div class="card">
+      <div class="row"><label>Частота тіку лічильника</label><select id="wd_f"></select></div>
+      <table class="sel" id="wd_tab"></table>
+      <p class="muted" style="margin:10px 0 0">Клік на рядок - де така розрядність трапляється.</p>
+      <p id="wd_where" class="mt" style="margin-bottom:0"></p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Лічильники часу, які ви вже бачили</h3>
+        <div class="kv">
+          <span><code>HAL_GetTick()</code>: uint32, мс</span><b>49,7 доби</b>
+          <span><code>xTaskGetTickCount()</code>: uint32, 100 Гц</span><b>497 діб</b>
+          <span><code>esp_timer_get_time()</code>: int64, мкс</span><b>292 тис. років</b>
+        </div>
+        <p class="muted" style="margin:8px 0 0">Після стелі - знову нуль. Це не баг, але порівнювати час треба правильно (слайд 6).</p>
+      </div>
+      <div class="card mt">
+        <h3>Той самий регістр - лічильник подій</h3>
+        <p style="margin:0">Таймер рахує внутрішні такти, тобто час. Якщо подати на вхід імпульси з піна, той самий механізм рахує події: оберти енкодера, імпульси витратоміра. На ESP32-S3 це окремий блок PCNT, на STM32 - зовнішній тактовий вхід таймера (ETR / TI1).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 Calculator -->
+<section class="slide">
+  <h2>Дільник і формула: розрахунок періоду</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1.1fr">
+    <div>
+      <div class="card">
+        <p class="big" style="margin:0 0 6px">f = f<sub>такт</sub> / (дільник × (стеля + 1))</p>
+        <p class="muted" style="margin:0">«+1», бо лічильник рахує від нуля: 0…999 - це тисяча кроків. Прийом: дільник на 1 тік = 1 мкс, тоді стеля + 1 = період у мікросекундах.</p>
+      </div>
+      <div class="card mt">
+        <div class="row"><button id="cl_esp" class="on">ESP32-S3 gptimer</button><button id="cl_stm">STM32F401 TIM</button></div>
+        <div class="row"><label>Потрібно</label><input type="number" id="cl_val" value="1" min="0" step="any"><select id="cl_unit"><option value="1e-6">мкс</option><option value="1e-3">мс</option><option value="1" selected>с</option><option value="hz">Гц</option></select></div>
+        <div class="row cl_e"><label>resolution_hz</label><select id="cl_res"></select></div>
+        <div class="row cl_s"><label>Тактова таймера</label><select id="cl_clk"><option value="16000000">16 МГц (HSI, CubeMX за замовчуванням)</option><option value="84000000">84 МГц (HSE 25 МГц + PLL)</option></select></div>
+        <div class="row cl_s"><label>Таймер</label><select id="cl_tim"><option value="16">TIM3 (16 біт)</option><option value="32">TIM2 (32 біти)</option></select>
+          <select id="cl_mode"><option value="min">мінімальний дільник</option><option value="us">1 тік = 1 мкс</option></select></div>
+      </div>
+      <div class="card mt">
+        <div class="kv" id="cl_kv"></div>
+        <p class="big" id="cl_st" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+    <div>
+      <pre id="cl_code"></pre>
+      <div class="note" id="cl_note"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 Overflow -->
+<section class="slide">
+  <h2>Переповнення і безпечне порівняння часу</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1.2fr">
+    <div class="card">
+      <p class="muted" style="margin-top:0">16-бітний лічильник, як одометр: 65535 → 0. Подія має статися, коли минуло <code>INTERVAL = 1000</code> тіків.</p>
+      <div class="ctrl"><label><code>last</code> - момент старту</label><input type="range" id="ov_last" min="0" max="65535" value="65000"><output id="ov_last_o"></output></div>
+      <div class="ctrl"><label>Минуло насправді</label><input type="range" id="ov_el" min="0" max="3000" value="1200"><output id="ov_el_o"></output></div>
+      <div class="row"><button id="ov_play">▶ Пустити час</button></div>
+      <p class="muted" style="margin:14px 0 0">now =</p>
+      <div class="odo" id="ov_now"></div>
+      <div class="bar"><div id="ov_bar"></div></div>
+      <p class="big" id="ov_exp" style="margin-top:12px"></p>
+    </div>
+    <div>
+      <table id="ov_tab"></table>
+      <div class="note">Пастка C: <code>uint16_t</code> перед відніманням перетворюється на <code>int</code>, тож <code>now - last</code> стає від'ємним. Для <code>uint32_t</code> (<code>HAL_GetTick()</code>, мілісекунди з <code>esp_timer</code>) такого перетворення немає, і просте віднімання вже правильне. Той самий прийом, що й з <code>millis()</code> в уроці 2.3.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 Timer ISR -->
+<section class="slide">
+  <h2>Таймерна ISR: ті самі правила, що в уроці 2.4</h2>
+  <div class="grid" style="grid-template-columns: 1.1fr 1fr">
+    <div>
+      <pre id="is_code"></pre>
+      <ul class="mt">
+        <li>Коротка: лічильник, прапорець. Робота - в основному циклі.</li>
+        <li>Спільні з циклом змінні - <code>volatile</code>.</li>
+        <li>Без <code>printf</code>, <code>ESP_LOGI</code>, <code>vTaskDelay</code>, <code>malloc</code>.</li>
+        <li>ESP32: <code>IRAM_ATTR</code>. Щоб тік не чекав під час запису у flash - ще й <code>CONFIG_GPTIMER_ISR_IRAM_SAFE</code>.</li>
+        <li>STM32: <code>IRAM_ATTR</code> немає, код виконується з внутрішньої flash.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Скільки CPU з'їдає ISR</h3>
+      <div class="ctrl"><label>Частота переривань</label><input type="range" id="is_f" min="0" max="7" value="3"><output id="is_f_o"></output></div>
+      <div class="row"><label>Що робить ISR</label><select id="is_d"></select></div>
+      <div class="bar mt" style="height:34px"><div id="is_bar"></div></div>
+      <p class="big" id="is_load"></p>
+      <p id="is_txt" class="muted"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 Timers in ESP-IDF -->
+<section class="slide">
+  <h2>Які таймери є в ESP-IDF і коли який брати</h2>
+  <div class="chips" id="tp_sc" style="margin-bottom:14px"></div>
+  <table class="sel" id="tp_tab"></table>
+  <p class="muted" id="tp_why" style="min-height:52px"></p>
+</section>
+
+<!-- 9 Watchdog -->
+<section class="slide">
+  <h2>Watchdog: сторожовий пес, якого треба годувати</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1fr">
+    <div class="card">
+      <p class="muted" style="margin-top:0">Task WDT, тайм-аут 5 с. Здоровий цикл годує раз на секунду.</p>
+      <div class="bar" style="height:30px"><div id="wg_bar"></div></div>
+      <p class="big" id="wg_st"></p>
+      <div class="row">
+        <button id="wg_hang">Зависнути (нескінченний цикл)</button>
+        <button id="wg_err">Датчик відвалився → обробник помилки</button>
+        <button id="wg_rst">Скинути</button>
+      </div>
+      <div class="row"><label><input type="checkbox" id="wg_feed">Годувати в обробнику помилки</label></div>
+      <div class="row"><label><input type="checkbox" id="wg_panic" checked><code>CONFIG_ESP_TASK_WDT_PANIC</code> = y (reset замість попередження)</label></div>
+      <div class="log" id="wg_log"></div>
+    </div>
+    <div>
+      <pre id="wg_code"></pre>
+      <div class="note">Годувати лише в здоровому робочому циклі. Годування в обробнику помилки ховає зависання: пристрій «живий» для пса, але вже нічого не робить.</div>
+      <div class="card mt">
+        <h3>Ще два сторожі ESP32-S3</h3>
+        <p style="margin:0">Task WDT за замовчуванням стежить і за задачами IDLE: суперцикл без <code>vTaskDelay()</code> не дає їм працювати - звідси «task_wdt: IDLE0 did not reset». Interrupt WDT перезавантажує плату, якщо ISR виконується довше ~300 мс.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 STM32 section -->
+<section class="slide">
+  <p class="muted" style="margin-top:6vh">Розділ</p>
+  <h1>STM32F401 BlackPill: таймери і watchdog</h1>
+  <p class="lead">Ті самі чотири ланки, але регістри видно напряму: PSC, ARR, CNT. Нижче - словник «ESP-IDF ↔ STM32 HAL».</p>
+  <table style="max-width:1150px;margin-top:18px">
+    <tr><th>Що</th><th>ESP32-S3, ESP-IDF</th><th>STM32F401, HAL</th></tr>
+    <tr><td>Апаратний таймер</td><td><code>gptimer</code>, 4 шт., 54 біти</td><td>TIM1-TIM5, TIM9-TIM11; 16 або 32 біти</td></tr>
+    <tr><td>Дільник</td><td><code>.resolution_hz</code> (драйвер рахує сам)</td><td><code>Init.Prescaler</code> = PSC, ділить на PSC + 1</td></tr>
+    <tr><td>Стеля / еталон</td><td><code>.alarm_count</code> (період = alarm_count)</td><td><code>Init.Period</code> = ARR (період = ARR + 1)</td></tr>
+    <tr><td>Старт з перериванням</td><td><code>gptimer_enable()</code> + <code>gptimer_start()</code></td><td><code>HAL_TIM_Base_Start_IT(&amp;htimN)</code></td></tr>
+    <tr><td>Колбек</td><td><code>on_alarm(...)</code>, один на таймер</td><td><code>HAL_TIM_PeriodElapsedCallback(htim)</code>, один на всі - перевіряти <code>htim-&gt;Instance</code></td></tr>
+    <tr><td>Прочитати лічильник</td><td><code>gptimer_get_raw_count()</code></td><td><code>__HAL_TIM_GET_COUNTER(&amp;htimN)</code></td></tr>
+    <tr><td>Системний час</td><td><code>esp_timer_get_time()</code>, мкс</td><td><code>HAL_GetTick()</code>, мс (SysTick)</td></tr>
+    <tr><td>Watchdog</td><td>Task WDT, Interrupt WDT</td><td>IWDG (незалежний), WWDG (віконний)</td></tr>
+    <tr><td>ISR</td><td><code>IRAM_ATTR</code></td><td>не потрібен - код з внутрішньої flash</td></tr>
+  </table>
+</section>
+
+<!-- 11 STM32 timers -->
+<section class="slide">
+  <h2>STM32F401: які таймери є і який брати</h2>
+  <div class="grid" style="grid-template-columns: 1.3fr 1fr">
+    <div>
+      <table class="sel" id="tm_tab"></table>
+      <p class="muted" style="margin:8px 0 0">Клік на рядок. TIM6, TIM7, TIM8 у F401 немає - вони є в старших STM32F4, тому в чужих прикладах можуть траплятися.</p>
+    </div>
+    <div class="card">
+      <h3 id="tm_name"></h3>
+      <p id="tm_txt" style="margin:0"></p>
+      <div class="kv mt" id="tm_kv"></div>
+      <p class="big mt" id="tm_fit" style="margin-bottom:0"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 STM32 registers + preload -->
+<section class="slide">
+  <h2>STM32: регістри таймера і пастка без preload</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1.5fr">
+    <div class="card">
+      <table>
+        <tr><th>Регістр</th><th>Що робить</th></tr>
+        <tr><td><code>CNT</code></td><td>сам лічильник</td></tr>
+        <tr><td><code>PSC</code></td><td>дільник, ділить на PSC + 1</td></tr>
+        <tr><td><code>ARR</code></td><td>стеля: після ARR - подія update, CNT = 0</td></tr>
+        <tr><td><code>CCR1-4</code></td><td>еталони каналів: PWM, output compare, capture</td></tr>
+        <tr><td><code>SR.UIF</code></td><td>прапорець update; HAL скидає перед колбеком</td></tr>
+        <tr><td><code>DIER.UIE</code></td><td>дозвіл переривання (його ставить <code>_Start_IT</code>)</td></tr>
+        <tr><td><code>CR1.ARPE</code></td><td>auto-reload preload: новий ARR - з наступного періоду</td></tr>
+      </table>
+      <p class="muted" style="margin:10px 0 0">Змінити на ходу: <code>__HAL_TIM_SET_AUTORELOAD(&amp;htim3, 299)</code>. PSC буферизований завжди - новий дільник діє з наступного update.</p>
+    </div>
+    <div>
+      <canvas id="pl_cv" width="1100" height="300"></canvas>
+      <div class="row"><label><input type="checkbox" id="pl_arpe">auto-reload preload: Enable (<code>ARPE = 1</code>)</label></div>
+      <div class="ctrl"><label>Нове ARR</label><input type="range" id="pl_new" min="100" max="1000" step="50" value="300"><output id="pl_new_o"></output></div>
+      <div class="ctrl"><label>Записуємо, коли CNT =</label><input type="range" id="pl_at" min="0" max="800" step="20" value="500"><output id="pl_at_o"></output></div>
+      <p class="big" id="pl_out"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 13 STM32 CubeMX -->
+<section class="slide">
+  <h2>STM32: таймер у CubeMX і HAL</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1.1fr">
+    <div>
+      <div class="card">
+        <h3>TIM2, 1 Гц (файл .ioc)</h3>
+        <ol style="margin:0">
+          <li>Timers → TIM2 → Clock Source: Internal Clock.</li>
+          <li>Parameter Settings: Prescaler (PSC) і Counter Period (ARR) - з формули. Обидва регістри зберігають «N - 1».</li>
+          <li>auto-reload preload: Enable.</li>
+          <li>Вкладка NVIC: «TIM2 global interrupt».</li>
+        </ol>
+      </div>
+      <div class="card mt">
+        <h3>Звідки береться тактова таймера</h3>
+        <div class="row"><label>SYSCLK</label><select id="st_sys"><option value="16">16 МГц (HSI)</option><option value="84" selected>84 МГц (PLL)</option></select>
+          <label>APB1 Prescaler</label><select id="st_apb"><option>1</option><option selected>2</option><option>4</option></select></div>
+        <p id="st_out" style="margin:4px 0 0"></p>
+      </div>
+      <div class="card mt">
+        <h3>Вільний лічильник мікросекунд</h3>
+        <p style="margin:0">TIM2, тактова 84 МГц: PSC = 83, ARR = 0xFFFFFFFF, <code>HAL_TIM_Base_Start()</code> без <code>_IT</code>. Тоді <code>__HAL_TIM_GET_COUNTER(&amp;htim2) - t0</code> - мікросекунди, і беззнакове віднімання правильне навіть через переповнення (раз на 71,6 хв).</p>
+      </div>
+    </div>
+    <div>
+      <pre id="st_code" style="font-size:12px;line-height:1.3"></pre>
+      <div class="card mt">
+        <h3>Timebase source</h3>
+        <p style="margin:0">З FreeRTOS CubeMX просить перенести HAL tick із SysTick на таймер (напр. TIM11). Тоді <code>HAL_TIM_PeriodElapsedCallback</code> генерується в <code>main.c</code> і вже викликає <code>HAL_IncTick()</code> - свій код пишіть у його секцію USER CODE, не створюйте другий колбек.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 STM32 IWDG -->
+<section class="slide">
+  <h2>STM32: IWDG - розрахунок тайм-ауту</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1.1fr">
+    <div>
+      <div class="card">
+        <p style="margin:0 0 8px">t = 4 × 2<sup>PR</sup> × (RLR + 1) / f<sub>LSI</sub></p>
+        <div class="row"><label>IWDG counter clock prescaler</label><select id="iw_pr"></select></div>
+        <div class="ctrl"><label>Down-counter reload value (RLR, 12 біт)</label><input type="range" id="iw_rlr" min="0" max="4095" value="4095"><output id="iw_rlr_o"></output></div>
+        <div class="ctrl"><label>Цикл годує кожні</label><input type="range" id="iw_feed" min="10" max="3000" step="10" value="500"><output id="iw_feed_o"></output></div>
+        <div class="kv mt" id="iw_kv"></div>
+        <p class="big" id="iw_st" style="margin:10px 0 0"></p>
+      </div>
+      <div class="card mt">
+        <h3>Що варто знати</h3>
+        <ul style="margin:0">
+          <li>LSI на F401 - від 17 до 47 кГц (datasheet), тож тайм-аут гуляє майже втричі. Розраховуйте по найгіршому - мінімальному.</li>
+          <li><code>HAL_IWDG_Init()</code> одразу запускає пса. Вимкнути його можна лише reset.</li>
+          <li>Зупинка на брейкпоінті не зупиняє IWDG - плата перезавантажиться під дебагером. Рятує <code>__HAL_DBGMCU_FREEZE_IWDG()</code>.</li>
+          <li>WWDG - віконний: годування зарано теж reset. Ловить і «завис», і «цикл раптом крутиться занадто швидко».</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <pre id="iw_code" style="font-size:13px;line-height:1.45"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 15 Final -->
+<section class="slide">
+  <h2>Фінал: годинник, якого не збиває важка робота</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1.1fr">
+    <div class="card">
+      <div class="ctrl"><label>Важка робота в циклі</label><input type="range" id="fc_work" min="0" max="300" step="10" value="120"><output id="fc_work_o"></output></div>
+      <div class="row"><label>Прискорення</label><select id="fc_spd"><option value="1">×1</option><option value="60" selected>×60</option><option value="600">×600</option></select><button id="fc_rst">З нуля</button></div>
+      <div class="kv mt" style="align-items:center">
+        <span>Справжній час</span><b class="clock" id="fc_real"></b>
+        <span>Цикл: <code>vTaskDelay(1000)</code> + робота</span><b class="clock bad" id="fc_loop"></b>
+        <span>gptimer, 1 Гц, ISR</span><b class="clock ok" id="fc_tim"></b>
+      </div>
+      <p class="big" id="fc_drift"></p>
+      <h3 class="mt">Serial Monitor</h3>
+      <div class="log" id="fc_log" style="height:150px"></div>
+    </div>
+    <div>
+      <pre id="fc_code" style="font-size:12.5px;line-height:1.4;max-height:calc(100vh - 150px)"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 16 Homework -->
+<section class="slide">
+  <h2>Домашнє завдання: витяжний вентилятор</h2>
+  <p class="muted" style="margin-top:0">Код і результат - на GitHub, посилання в LMS. Arduino Framework або ESP-IDF.</p>
+  <div class="grid">
+    <div class="card">
+      <h3>Задача</h3>
+      <p>Вентилятор щогодини вмикається на 15 хвилин, потім автоматично вимикається. Вентилятор = двигун або реле.</p>
+      <ul>
+        <li>Таймери працюють незалежно від коду в циклі.</li>
+        <li>Без <code>delay()</code>.</li>
+        <li>Цикл повторюється без участі <code>loop()</code> / задачі.</li>
+        <li>Час роботи і період - змінні або макроси.</li>
+      </ul>
+      <p class="muted">Для налагодження годину і 15 хв можна пропорційно скоротити до секунд.</p>
+    </div>
+    <div class="card">
+      <h3>Опційно</h3>
+      <ul>
+        <li>Watchdog.</li>
+        <li>Логування станів.</li>
+        <li>Захист від повторного запуску.</li>
+        <li>LED-індикатори, що дублюють поточний стан.</li>
+      </ul>
+      <div class="note">Реле і двигун - через ключ з уроку 2.2 (транзистор + flyback-діод), не напряму з піна.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 Summary -->
+<section class="slide">
+  <h2>Підсумок</h2>
+  <div class="grid">
+    <div class="card">
+      <ul>
+        <li>Апаратний таймер рахує такти сам: інтервал не залежить від того, чим зайнятий цикл.</li>
+        <li>Чотири ланки: тактова частота → дільник → лічильник → подія.</li>
+        <li><code>f = f<sub>такт</sub> / (дільник × (стеля + 1))</code>. Перевір, що стеля влазить у розрядність.</li>
+        <li>Переповнення - норма. Час порівнюємо беззнаковим відніманням (і обережно з <code>uint16_t</code>).</li>
+        <li>CTC: стелю задаємо самі - точна довільна частота.</li>
+        <li>Таймерна ISR коротка: лічильник і прапорець, <code>volatile</code>, <code>IRAM_ATTR</code>.</li>
+        <li>Watchdog годуємо лише в здоровому циклі.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Питання до групи</h3>
+      <ul>
+        <li>Навіщо таймер, якщо є <code>esp_timer_get_time()</code> у циклі?</li>
+        <li>Чим лічильник відрізняється від таймера?</li>
+        <li>Чому 16-бітний лічильник на 80 МГц без дільника переповниться менш ніж за мілісекунду?</li>
+        <li>Порахуйте стелю для періоду 2 мс при 1 тік = 1 мкс.</li>
+        <li>Навіщо watchdog, якщо код правильний?</li>
+      </ul>
+      <h3 class="mt">Далі - урок 2.6</h3>
+      <p class="muted" style="margin:0">Debounce: надійний ввід за допомогою таймерів. Згодом - PWM: той самий лічильник з еталоном керує рівнем піна.</p>
+    </div>
+  </div>
+</section>
+
+<nav>
+  <button id="prev">←</button><button id="next">→</button>
+  <div class="progress"><div id="prog"></div></div>
+  <span id="cnt"></span>
+</nav>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 0) => v.toLocaleString("uk-UA", { maximumFractionDigits: d, minimumFractionDigits: d });
+const cls = (el, c) => { el.classList.remove("ok", "warn", "bad"); if (c) el.classList.add(c); };
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const C = { line: "#2c3742", muted: "#8b98a5", text: "#e6edf3", accent: "#4fb3ff", ok: "#3fb950", warn: "#d29922", bad: "#f85149", cur: "#ffd33d" };
+
+function code(el, lines, hl = -1, hlClass = "hl") {
+  el.innerHTML = lines.map((l, i) => {
+    const k = l.indexOf("//");
+    const body = k < 0 ? esc(l) : esc(l.slice(0, k)) + '<span class="c">' + esc(l.slice(k)) + "</span>";
+    return '<span class="ln' + (i === hl ? " " + hlClass : "") + '">' + (body || " ") + "</span>";
+  }).join("");
+}
+/* час у людському вигляді */
+function fmtTime(s) {
+  if (s < 1e-6) return fmt(s * 1e9, 1) + " нс";
+  if (s < 1e-3) return fmt(s * 1e6, 2) + " мкс";
+  if (s < 1) return fmt(s * 1e3, 2) + " мс";
+  if (s < 60) return fmt(s, 2) + " с";
+  if (s < 3600) return fmt(s / 60, 1) + " хв";
+  if (s < 86400) return fmt(s / 3600, 1) + " год";
+  if (s < 365.25 * 86400) return fmt(s / 86400, 1) + " доби";
+  const y = s / (365.25 * 86400);
+  if (y < 1e6) return fmt(y, 0) + " років";
+  return fmt(y / 1e6, 0) + " млн років";
+}
+const fmtN = (v) => v.toLocaleString("uk-UA", { maximumFractionDigits: 3 });
+const fmtHz = (f) => f >= 1e6 ? fmtN(f / 1e6) + " МГц" : f >= 1e3 ? fmtN(f / 1e3) + " кГц" : fmtN(f) + " Гц";
+const hms = (s) => { s = Math.floor(s); const p = (n) => String(n).padStart(2, "0"); return p(Math.floor(s / 3600)) + ":" + p(Math.floor(s / 60) % 60) + ":" + p(s % 60); };
+function logTo(el, line, max = 9) {
+  const d = document.createElement("div"); d.textContent = line; el.appendChild(d);
+  while (el.children.length > max) el.removeChild(el.firstChild);
+}
+
+/* ---------- навігація ---------- */
+const slides = [...document.querySelectorAll(".slide")];
+let cur = 0;
+function show(n) {
+  cur = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle("active", i === cur));
+  $("prog").style.width = ((cur + 1) / slides.length) * 100 + "%";
+  $("cnt").textContent = cur + 1 + " / " + slides.length;
+  history.replaceState(null, "", "#" + (cur + 1));
+}
+const isActive = (id) => slides[cur].contains($(id));
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT"].includes(document.activeElement.tagName) && e.key.startsWith("Arrow")) return;
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  if (["ArrowLeft", "PageUp"].includes(e.key)) show(cur - 1);
+  if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+
+/* ========== 2. Jitter ========== */
+let jtRnd = [];
+function jtNew() { jtRnd = Array.from({ length: 400 }, () => Math.random()); jt(); }
+function jt() {
+  const work = +$("jt_work").value, acc = $("jt_acc").checked, P = 500, T = 10000;
+  $("jt_work_o").textContent = work === 0 ? "немає" : work + " мс";
+  const ticks = []; let t = 0, last = 0, i = 0;
+  while (t < T) {
+    if (t - last >= P) { ticks.push(t); last = acc ? last + P : t; }
+    t += 2 + work * jtRnd[i++ % jtRnd.length];
+  }
+  const iv = ticks.map((x, k) => x - (k ? ticks[k - 1] : 0));
+  const hw = []; for (let k = P; k < T; k += P) hw.push(k);
+  const drift = ticks.length ? ticks[ticks.length - 1] - ticks.length * P : 0;
+
+  const cv = $("jt_cv"), c = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const X = (x) => 170 + (x / T) * (W - 190);
+  c.clearRect(0, 0, W, H);
+  c.font = "19px system-ui"; c.fillStyle = C.muted;
+  c.fillText("Цикл", 12, 85); c.fillText("Апаратний", 12, 175); c.fillText("таймер", 12, 197);
+  c.setLineDash([4, 5]); c.strokeStyle = C.line;
+  hw.forEach((x) => { c.beginPath(); c.moveTo(X(x), 30); c.lineTo(X(x), 225); c.stroke(); });
+  c.setLineDash([]);
+  [110, 200].forEach((y) => { c.beginPath(); c.moveTo(170, y); c.lineTo(W - 20, y); c.stroke(); });
+  ticks.forEach((x, k) => {
+    const dev = Math.abs(iv[k] - P);
+    c.fillStyle = dev < 15 ? C.ok : dev < 80 ? C.warn : C.bad;
+    c.fillRect(X(x) - 2, 55, 4, 55);
+  });
+  c.fillStyle = C.ok; hw.forEach((x) => c.fillRect(X(x) - 2, 145, 4, 55));
+  c.fillStyle = C.muted;
+  for (let x = 0; x <= T; x += 2000) c.fillText(x / 1000 + " с", X(x) - 10, H - 12);
+
+  if (ticks.length > 1) {
+    const mn = Math.min(...iv.slice(1)), mx = Math.max(...iv.slice(1));
+    $("jt_loop").textContent = "Цикл: інтервал " + fmt(mn) + "…" + fmt(mx) + " мс" + (acc ? "" : ", відстав на " + fmt(drift) + " мс за " + ticks.length + " подій");
+    cls($("jt_loop"), mx - mn < 15 ? "ok" : mx - mn < 80 ? "warn" : "bad");
+  }
+  $("jt_hw").textContent = "Таймер: рівно 500 мс, затримка ISR - мікросекунди";
+  $("jt_hint").textContent = work === 0 ? "Порожній цикл перевіряє майже безперервно - різниці не видно. Додайте роботу."
+    : acc ? "last += PERIOD прибирає накопичення: середній період правильний, але кожна окрема подія все одно запізнюється на «скільки пощастить»."
+    : "last = now: кожне запізнення додається до наступного, годинник на такому циклі відстає все більше.";
+}
+["jt_work", "jt_acc"].forEach((id) => ($(id).oninput = jt));
+$("jt_new").onclick = jtNew;
+jtNew();
+
+/* ========== 3. Anatomy ========== */
+const an = { clk: 0, pre: 0, cnt: 0, irq: 0, hist: [], flash: 0, acc: 0, lastT: 0 };
+function anLabels() {
+  const psc = +$("an_psc").value, arr = +$("an_arr").value;
+  $("an_psc_o").textContent = "÷" + psc; $("an_arr_o").textContent = arr; $("an_spd_o").textContent = $("an_spd").value;
+  $("an_f").textContent = "1 переривання на " + psc + " × (" + arr + " + 1) = " + psc * (arr + 1) + " тактів";
+}
+function anStep() {
+  const psc = +$("an_psc").value, arr = +$("an_arr").value;
+  an.clk++; an.pre++;
+  let pass = false, ev = false;
+  if (an.pre >= psc) {
+    an.pre = 0; pass = true;
+    if (an.cnt >= arr) { an.cnt = 0; an.irq++; ev = true; an.flash = 1; } else an.cnt++;
+  }
+  an.hist.push({ pass, ev }); if (an.hist.length > 44) an.hist.shift();
+}
+function anDraw() {
+  const arr = +$("an_arr").value;
+  const cv = $("an_cv"), c = cv.getContext("2d"), W = cv.width;
+  c.clearRect(0, 0, W, cv.height);
+  c.font = "18px system-ui"; c.fillStyle = C.muted;
+  c.fillText("1. Такт", 10, 48); c.fillText("2. Дільник", 10, 128); c.fillText("3. Лічильник", 10, 218); c.fillText("4. Подія", 10, 318);
+  const x0 = 150, dx = (W - x0 - 20) / 44;
+  an.hist.forEach((h, k) => {
+    const x = x0 + k * dx;
+    c.fillStyle = k === an.hist.length - 1 ? C.cur : C.accent;
+    c.fillRect(x, 25, dx * 0.45, 30);
+    if (h.pass) { c.fillStyle = h.ev ? C.ok : C.text; c.fillRect(x, 105, dx * 0.45, 30); }
+  });
+  // лічильник
+  const bw = (W - x0 - 20) / (arr + 1);
+  for (let v = 0; v <= arr; v++) {
+    c.fillStyle = v <= an.cnt ? C.accent : "#1a2129";
+    c.fillRect(x0 + v * bw + 2, 190, bw - 4, 40);
+    c.fillStyle = v <= an.cnt ? "#001" : C.muted; c.fillText(v, x0 + v * bw + bw / 2 - 6, 216);
+  }
+  c.fillStyle = C.warn; c.fillText("стеля", x0 + arr * bw + bw / 2 - 22, 252);
+  // переривання
+  const a = an.flash;
+  c.fillStyle = a > 0 ? "rgba(63,185,80," + (0.3 + 0.7 * a) + ")" : "#1a2129";
+  c.beginPath(); c.arc(x0 + 26, 312, 22, 0, 7); c.fill();
+  c.fillStyle = a > 0 ? C.ok : C.muted;
+  c.fillText(a > 0 ? "IRQ! лічильник → 0, викликано ISR" : "чекаємо, поки лічильник пройде стелю", x0 + 64, 318);
+  $("an_clk").textContent = fmt(an.clk); $("an_irq").textContent = fmt(an.irq);
+}
+function anLoop(t) {
+  if (isActive("an_cv")) {
+    const dt = Math.min(100, t - an.lastT);
+    an.acc += dt * +$("an_spd").value / 400;
+    while (an.acc >= 1) { anStep(); an.acc -= 1; }
+    an.flash = Math.max(0, an.flash - dt / 600);
+    anDraw();
+  }
+  an.lastT = t;
+  requestAnimationFrame(anLoop);
+}
+["an_psc", "an_arr", "an_spd"].forEach((id) => ($(id).oninput = () => { anLabels(); if (id !== "an_spd") { an.cnt = 0; an.pre = 0; } }));
+anLabels(); requestAnimationFrame(anLoop);
+
+/* ========== 4. Counter width ========== */
+const WD_F = [[80e6, "80 МГц (такт ESP32-S3 без дільника)"], [40e6, "40 МГц (максимум gptimer)"], [1e6, "1 МГц (1 тік = 1 мкс)"], [10e3, "10 кГц"], [1e3, "1 кГц (1 тік = 1 мс)"]];
+const WD_B = [
+  [8, "AVR: Timer0, Timer2 (Arduino UNO). На ESP32-S3 і STM32F401 таймерів такої розрядності немає."],
+  [16, "STM32F401: TIM1, TIM3, TIM4, TIM9-11. Дільник PSC теж 16-бітний. ESP32-S3: лічильник PCNT."],
+  [32, "STM32F401: TIM2 і TIM5. Лічильники HAL_GetTick() і тіків FreeRTOS (програмні змінні uint32_t, їх щомілісекунди збільшує переривання 24-бітного SysTick)."],
+  [54, "ESP32-S3: 4 таймери gptimer (2 групи × 2). Переповнення на практиці не настає."],
+  [64, "esp_timer_get_time() (int64, мкс). Ширина змінної, а не апаратного регістра."],
+];
+let wdSel = 1;
+$("wd_f").innerHTML = WD_F.map((f, i) => '<option value="' + i + '"' + (i === 2 ? " selected" : "") + ">" + f[1] + "</option>").join("");
+function wd() {
+  const f = WD_F[+$("wd_f").value][0];
+  $("wd_tab").innerHTML = "<tr><th>Розрядність</th><th>Стеля</th><th>До переповнення</th></tr>" + WD_B.map((b, i) => {
+    const max = Math.pow(2, b[0]) - 1;
+    const maxS = b[0] <= 32 ? fmt(max) : "2<sup>" + b[0] + "</sup> − 1";
+    return '<tr data-i="' + i + '"' + (i === wdSel ? ' class="hl"' : "") + "><td>" + b[0] + " біт</td><td>" + maxS + "</td><td>" + fmtTime((max + 1) / f) + "</td></tr>";
+  }).join("");
+  $("wd_tab").querySelectorAll("tr[data-i]").forEach((tr) => (tr.onclick = () => { wdSel = +tr.dataset.i; wd(); }));
+  $("wd_where").innerHTML = "<b>" + WD_B[wdSel][0] + " біт:</b> " + WD_B[wdSel][1];
+}
+$("wd_f").oninput = wd; wd();
+
+/* ========== 5. Calculator ========== */
+let clPlat = "esp";
+const CL_RES = [40e6, 10e6, 1e6, 100e3, 10e3, 2e3];
+$("cl_res").innerHTML = CL_RES.map((r) => '<option value="' + r + '"' + (r === 1e6 ? " selected" : "") + ">" + fmtHz(r).replace(",000", "") + " (дільник " + 80e6 / r + ")</option>").join("");
+function cl() {
+  document.querySelectorAll(".cl_e").forEach((e) => e.classList.toggle("hide", clPlat !== "esp"));
+  document.querySelectorAll(".cl_s").forEach((e) => e.classList.toggle("hide", clPlat !== "stm"));
+  $("cl_esp").classList.toggle("on", clPlat === "esp"); $("cl_stm").classList.toggle("on", clPlat === "stm");
+  const v = +$("cl_val").value, u = $("cl_unit").value;
+  const T = u === "hz" ? (v > 0 ? 1 / v : 0) : v * +u;
+  const st = $("cl_st"), kv = [];
+  let ok = T > 0, warn = false, msg = "", lines = [], note = "";
+  if (!ok) { msg = "Введіть додатне значення"; }
+  else if (clPlat === "esp") {
+    const res = +$("cl_res").value, ticks = Math.round(T * res), real = ticks / res;
+    kv.push(["Тактова (APB)", "80 МГц"], ["Дільник (рахує драйвер)", fmt(80e6 / res)], ["1 тік", fmtTime(1 / res)], ["alarm_count", fmt(ticks)], ["Фактичний період", fmtTime(real)], ["Похибка округлення", fmt(Math.abs(real - T) / T * 100, 4) + " %"]);
+    if (ticks < 1) { ok = false; msg = "Період коротший за 1 тік - збільште resolution_hz"; }
+    else if (1 / real > 50e3) { warn = true; msg = "Рахується, але ISR " + fmtHz(1 / real) + " з'їсть процесор (слайд 8)"; }
+    else msg = "Влазить: 54-бітний лічильник не переповниться";
+    lines = [
+      "const gptimer_config_t cfg = {",
+      "  .clk_src = GPTIMER_CLK_SRC_DEFAULT,  // APB, 80 МГц",
+      "  .direction = GPTIMER_COUNT_UP,",
+      "  .resolution_hz = " + res + ",  // дільник " + 80e6 / res,
+      "};",
+      "const gptimer_alarm_config_t alarm = {",
+      "  .alarm_count = " + ticks + ",  // " + fmtTime(real),
+      "  .reload_count = 0,",
+      "  .flags.auto_reload_on_alarm = true,",
+      "};",
+    ];
+    note = "У gptimer період = alarm_count тіків (без «+1»): лічильник скидається в 0 у ту ж мить, коли досягає alarm_count. Дільник = 80 МГц / resolution_hz, має бути цілим від 2 до 65536, тому resolution_hz від ~1,2 кГц до 40 МГц.";
+  } else {
+    const f = +$("cl_clk").value, bits = +$("cl_tim").value, maxArr = Math.pow(2, bits) - 1, total = f * T;
+    let psc1, arr1;
+    if ($("cl_mode").value === "us") { psc1 = f / 1e6; arr1 = Math.round(T * 1e6); }
+    else { psc1 = Math.max(1, Math.ceil(total / (maxArr + 1))); arr1 = Math.round(total / psc1); }
+    const real = psc1 * arr1 / f, tim = bits === 32 ? "htim2" : "htim3";
+    kv.push(["Тактова таймера", fmtHz(f)], ["PSC (дільник − 1)", fmt(psc1 - 1)], ["1 тік", fmtTime(psc1 / f)], ["ARR (стеля)", fmt(arr1 - 1)], ["Фактичний період", fmtTime(real)], ["Похибка округлення", fmt(Math.abs(real - T) / T * 100, 4) + " %"]);
+    if (psc1 > 65536) { ok = false; msg = "Не влазить навіть з PSC = 65535 - беріть 32-бітний TIM2/TIM5"; }
+    else if (arr1 - 1 > maxArr) { ok = false; msg = "ARR = " + fmt(arr1 - 1) + " більше за " + fmt(maxArr) + " - не влазить у " + bits + " біт"; }
+    else if (arr1 < 2) { ok = false; msg = "Стеля < 1 - період занадто короткий для такого дільника"; }
+    else msg = "Влазить у " + bits + "-бітний таймер";
+    lines = [
+      tim + ".Instance = " + tim.slice(1).toUpperCase() + ";",
+      tim + ".Init.Prescaler = " + (psc1 - 1) + ";   // ділимо на " + psc1,
+      tim + ".Init.CounterMode = TIM_COUNTERMODE_UP;",
+      tim + ".Init.Period = " + (arr1 - 1) + ";   // " + arr1 + " тіків = " + fmtTime(real),
+      tim + ".Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;",
+      "",
+      "// у CubeMX це поля Prescaler і Counter Period",
+    ];
+    note = "Обидва регістри зберігають «N − 1»: PSC = 15999 ділить на 16000, ARR = 999 - це 1000 кроків. Стандартна помилка - вписати 16000 і 1000 та отримати період на 0,1 % довший.";
+  }
+  $("cl_kv").innerHTML = kv.map((p) => "<span>" + p[0] + "</span><b>" + p[1] + "</b>").join("");
+  st.textContent = msg; cls(st, !ok ? "bad" : warn ? "warn" : "ok");
+  code($("cl_code"), lines); $("cl_note").textContent = note;
+}
+$("cl_esp").onclick = () => { clPlat = "esp"; cl(); };
+$("cl_stm").onclick = () => { clPlat = "stm"; cl(); };
+["cl_val", "cl_unit", "cl_res", "cl_clk", "cl_tim", "cl_mode"].forEach((id) => ($(id).oninput = cl));
+cl();
+
+/* ========== 6. Overflow ========== */
+let ovAnim = null;
+function ov() {
+  const last = +$("ov_last").value, el = +$("ov_el").value, I = 1000;
+  const now = (last + el) & 0xffff;
+  $("ov_last_o").textContent = last; $("ov_el_o").textContent = el;
+  $("ov_now").textContent = String(now).padStart(5, "0");
+  $("ov_bar").style.width = (now / 65535) * 100 + "%";
+  const exp = el >= I;
+  $("ov_exp").textContent = exp ? "Інтервал минув - подія має спрацювати" : "Ще рано - подія не має спрацювати";
+  const rows = [
+    ["if (now >= last + INTERVAL)", "last + 1000 = " + (last + I) + " (int, не загортається)", now >= last + I],
+    ["if (now - last >= INTERVAL)", "now - last = " + (now - last) + " (int)", now - last >= I],
+    ["if ((uint16_t)(now - last) >= INTERVAL)", "(uint16_t)(now - last) = " + ((now - last) & 0xffff), ((now - last) & 0xffff) >= I],
+  ];
+  $("ov_tab").innerHTML = "<tr><th>Перевірка (<code>uint16_t now, last</code>)</th><th>Обчислюється</th><th>Результат</th></tr>" + rows.map((r) => {
+    const good = r[2] === exp;
+    return "<tr><td><code>" + esc(r[0]) + "</code></td><td>" + r[1] + "</td><td class=\"" + (good ? "ok" : "bad") + "\">" + (r[2] ? "спрацює" : "ні") + (good ? " ✓" : " ✗") + "</td></tr>";
+  }).join("");
+}
+["ov_last", "ov_el"].forEach((id) => ($(id).oninput = ov));
+$("ov_play").onclick = () => {
+  if (ovAnim) { clearInterval(ovAnim); ovAnim = null; $("ov_play").textContent = "▶ Пустити час"; return; }
+  $("ov_el").value = 0; $("ov_play").textContent = "■ Зупинити";
+  ovAnim = setInterval(() => {
+    const v = +$("ov_el").value + 20; $("ov_el").value = v; ov();
+    if (v >= 3000) { clearInterval(ovAnim); ovAnim = null; $("ov_play").textContent = "▶ Пустити час"; }
+  }, 40);
+};
+ov();
+
+/* ========== 7. Timer ISR ========== */
+code($("is_code"), [
+  "static volatile uint32_t s_ticks = 0;",
+  "static volatile bool s_tick_flag = false;",
+  "",
+  "static bool IRAM_ATTR on_alarm(gptimer_handle_t timer,",
+  "                               const gptimer_alarm_event_data_t *edata,",
+  "                               void *user_ctx)",
+  "{",
+  "  (void)timer; (void)edata; (void)user_ctx;",
+  "  s_ticks++;            // лічильник",
+  "  s_tick_flag = true;   // прапорець для циклу",
+  "  return false;         // жодну задачу не будили",
+  "}",
+]);
+const IS_F = [1, 10, 100, 1e3, 10e3, 50e3, 100e3, 400e3];
+const IS_D = [[2, "лічильник + прапорець (≈ 2 мкс з входом/виходом)"], [20, "обчислення з float (≈ 20 мкс)"], [87, "1 символ у UART 115200 (≈ 87 мкс)"], [2600, "printf рядка 30 символів (≈ 2,6 мс)"]];
+$("is_d").innerHTML = IS_D.map((d, i) => '<option value="' + i + '">' + d[1] + "</option>").join("");
+function isr() {
+  const f = IS_F[+$("is_f").value], d = IS_D[+$("is_d").value][0] * 1e-6, load = f * d * 100;
+  $("is_f_o").textContent = fmtHz(f).replace(",000", "");
+  $("is_bar").style.width = Math.min(100, load) + "%";
+  $("is_bar").style.background = load < 10 ? C.ok : load < 50 ? C.warn : C.bad;
+  $("is_load").textContent = load >= 100 ? "ISR не встигає: > 100 % CPU" : "ISR займає " + fmt(load, load < 1 ? 3 : 1) + " % часу CPU";
+  cls($("is_load"), load < 10 ? "ok" : load < 50 ? "warn" : "bad");
+  $("is_txt").textContent = load >= 100 ? "Наступне переривання приходить раніше, ніж закінчилось попереднє. Тіки губляться, цикл не отримує часу взагалі, а Interrupt WDT перезавантажить плату."
+    : load >= 50 ? "Цикл отримує менше половини часу. Реакція на все інше помітно сповільниться."
+    : d > 50e-6 ? "Навіть якщо відсоток невеликий: поки ISR друкує, інші переривання чекають. printf у ISR в ESP-IDF до того ж може заблокуватися на м'ютексі UART."
+    : "Коротка ISR майже не помітна навіть на десятках кілогерц.";
+}
+["is_f", "is_d"].forEach((id) => ($(id).oninput = isr));
+isr();
+
+/* ========== 8. Timers in ESP-IDF ========== */
+const TP = [
+  ["esp_timer", "1 мкс", "колбек у задачі esp_timer (високий пріоритет)", "Періодичні та одноразові інтервали від мс і вище. Можна кілька десятків таймерів. Колбек - не ISR, але теж не блокувати."],
+  ["gptimer", "до 25 нс (40 МГц)", "ISR", "Апаратний: максимальна точність і стабільність, частоти до десятків кГц. Таймерів лише 4."],
+  ["FreeRTOS xTimer", "1 тік = 10 мс (CONFIG_FREERTOS_HZ = 100)", "колбек у задачі Timer Service", "Таймаути і рідкі події: «вимкнути підсвітку через 30 с». Точність - тік планувальника. Модуль 6."],
+  ["PCNT", "-", "ISR на порогах", "Не час, а події: рахує імпульси на піні (енкодер, витратомір)."],
+  ["LEDC / MCPWM", "-", "без CPU", "Лічильник + еталон керує піном: PWM, яскравість, мотор. Наступні уроки."],
+  ["RTC timer", "~ мкс", "пробудження", "Рахує під час deep sleep, будить чип: «прокинутися через годину»."],
+  ["Task / Interrupt WDT", "-", "panic / reset", "Не відміряє інтервали, а ловить зависання. Слайд 10."],
+];
+const TP_SC = [
+  ["Блимати LED кожні 500 мс", 0, "esp_timer: мікросекундна роздільність, колбек у задачі - можна викликати gpio_set_level."],
+  ["Семпли АЦП рівно 10 кГц", 1, "gptimer: стабільний період 100 мкс, ISR з мінімальною затримкою."],
+  ["Вимкнути підсвітку через 30 с", 2, "Похибка в 10 мс тут неважлива, а таймерів FreeRTOS можна мати багато. esp_timer теж підійде."],
+  ["Рахувати оберти колеса", 3, "Події з піна - лічильник PCNT, процесор не будять на кожен імпульс."],
+  ["Яскравість LED", 4, "PWM робить апаратура сама, процесор лише змінює еталон."],
+  ["Метеостанція: замір раз на годину", 5, "Між замірами - deep sleep, будить RTC timer. Будь-який інший таймер спить разом з чипом."],
+  ["Пристрій без людини поруч", 6, "Watchdog: якщо код завис, плата перезапуститься сама."],
+];
+let tpSel = -1;
+function tp() {
+  $("tp_tab").innerHTML = "<tr><th>Таймер</th><th>Роздільність</th><th>Де виконується реакція</th><th>Для чого</th></tr>" +
+    TP.map((r, i) => "<tr" + (TP_SC[tpSel] && TP_SC[tpSel][1] === i ? ' class="hl"' : "") + "><td><code>" + r[0] + "</code></td><td>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td></tr>").join("");
+  $("tp_sc").innerHTML = TP_SC.map((s, i) => '<button class="' + (i === tpSel ? "on" : "") + '" data-i="' + i + '">' + s[0] + "</button>").join("");
+  $("tp_sc").querySelectorAll("button").forEach((b) => (b.onclick = () => { tpSel = +b.dataset.i; tp(); }));
+  $("tp_why").textContent = tpSel < 0 ? "Оберіть задачу вгорі - підсвічу, який таймер підходить." : TP_SC[tpSel][2];
+}
+tp();
+
+/* ========== 9. Watchdog ========== */
+code($("wg_code"), [
+  "#include \"esp_task_wdt.h\"",
+  "",
+  "void app_main(void)",
+  "{",
+  "  if (esp_reset_reason() == ESP_RST_TASK_WDT) {",
+  "    printf(\"Перезапуск від watchdog\\n\");",
+  "  }",
+  "  ESP_ERROR_CHECK(esp_task_wdt_add(NULL));  // стежити за app_main",
+  "",
+  "  for (;;) {",
+  "    if (read_sensor() != ESP_OK) {",
+  "      handle_error();       // тут НЕ годуємо",
+  "    }",
+  "    esp_task_wdt_reset();   // годуємо: цикл здоровий",
+  "    vTaskDelay(pdMS_TO_TICKS(1000));",
+  "  }",
+  "}",
+]);
+const wg = { mode: "ok", left: 5, up: 0, feedT: 0, boot: 0 };
+function wgReset() { wg.mode = "ok"; wg.left = 5; wg.up = 0; wg.feedT = 0; wg.boot = 0; $("wg_log").innerHTML = ""; logTo($("wg_log"), "I (312) main: старт, rst: POWERON"); }
+function wgTick() {
+  if (!isActive("wg_bar")) return;
+  const dt = 0.1;
+  if (wg.boot > 0) {
+    wg.boot -= dt;
+    if (wg.boot <= 0) { wg.mode = "ok"; wg.left = 5; wg.up = 0; logTo($("wg_log"), "I (312) main: Перезапуск від watchdog"); }
+  } else {
+    wg.up += dt; wg.feedT += dt;
+    const feeds = wg.mode === "ok" || (wg.mode === "err" && $("wg_feed").checked);
+    if (wg.feedT >= 1) {
+      wg.feedT = 0;
+      if (wg.mode === "err") logTo($("wg_log"), "E (" + Math.round(wg.up * 1000) + ") sensor: немає відповіді" + (feeds ? ", годую пса" : ""));
+      if (feeds) wg.left = 5;
+    }
+    wg.left -= dt;
+    if (wg.left <= 0) {
+      logTo($("wg_log"), "E task_wdt: Task watchdog got triggered: main");
+      if ($("wg_panic").checked) { logTo($("wg_log"), "abort() ... Rebooting..."); wg.boot = 1.5; wg.left = 0; }
+      else { logTo($("wg_log"), "W: без PANIC лише попередження, плата так і висить"); wg.left = 5; }
+    }
+  }
+  $("wg_bar").style.width = Math.max(0, wg.left / 5) * 100 + "%";
+  $("wg_bar").style.background = wg.left > 2.5 ? C.ok : wg.left > 1 ? C.warn : C.bad;
+  const st = $("wg_st");
+  if (wg.boot > 0) { st.textContent = "Перезавантаження…"; cls(st, "warn"); }
+  else if (wg.mode === "ok") { st.textContent = "Цикл здоровий, пес ситий · до reset " + fmt(Math.max(0, wg.left), 1) + " с"; cls(st, "ok"); }
+  else if (wg.mode === "err" && $("wg_feed").checked) { st.textContent = "«Живий» для пса, але нічого не робить - зависання сховане"; cls(st, "bad"); }
+  else { st.textContent = "Ніхто не годує · до reset " + fmt(Math.max(0, wg.left), 1) + " с"; cls(st, "warn"); }
+}
+$("wg_hang").onclick = () => { if (wg.boot <= 0) { wg.mode = "hang"; logTo($("wg_log"), "I main: увійшли в while (1) {} без виходу"); } };
+$("wg_err").onclick = () => { if (wg.boot <= 0) { wg.mode = "err"; } };
+$("wg_rst").onclick = wgReset;
+wgReset(); setInterval(wgTick, 100);
+
+
+/* ========== 11. STM32 timers ========== */
+const TM = [
+  ["TIM1", "розширений", 16, "APB2", "4 + комплементарні", "Комплементарні виходи і dead-time - для мостів і моторів (модулі про PWM). Для простого тіку - марнотратство."],
+  ["TIM2", "загального призначення", 32, "APB1", "4", "32 біти: довгі інтервали з дрібним тіком, вільний лічильник мікросекунд. Перший кандидат для годинника."],
+  ["TIM3", "загального призначення", 16, "APB1", "4", "Типовий таймер для PWM і періодичних переривань. При тіку 1 мкс стеля - 65,5 мс; для довших інтервалів - більший PSC або TIM2/TIM5."],
+  ["TIM4", "загального призначення", 16, "APB1", "4", "Як TIM3. Канали на PB6-PB9 - зручно для PWM на BlackPill."],
+  ["TIM5", "загального призначення", 32, "APB1", "4", "Другий 32-бітний. Канали на PA0-PA3 - ті самі піни, що в TIM2 (і PA0 - кнопка KEY на BlackPill)."],
+  ["TIM9", "загального призначення", 16, "APB2", "2", "Простіший, 2 канали. Добрий для окремого тіку чи timebase HAL."],
+  ["TIM10", "загального призначення", 16, "APB2", "1", "Один канал. Часто віддають під timebase HAL при FreeRTOS."],
+  ["TIM11", "загального призначення", 16, "APB2", "1", "Один канал. CubeMX з FreeRTOS часто пропонує саме його як timebase."],
+  ["SysTick", "таймер ядра Cortex-M4", 24, "AHB", "-", "Зайнятий: дає HAL_GetTick() і HAL_Delay() (або тік FreeRTOS). Для своїх задач не чіпати."],
+];
+let tmSel = 1;
+function tm() {
+  $("tm_tab").innerHTML = "<tr><th>Таймер</th><th>Тип</th><th>Біт</th><th>Шина</th><th>Канали</th></tr>" + TM.map((t, i) =>
+    '<tr data-i="' + i + '"' + (i === tmSel ? ' class="hl"' : "") + "><td><code>" + t[0] + "</code></td><td>" + t[1] + "</td><td>" + t[2] + "</td><td>" + t[3] + "</td><td>" + t[4] + "</td></tr>").join("");
+  $("tm_tab").querySelectorAll("tr[data-i]").forEach((tr) => (tr.onclick = () => { tmSel = +tr.dataset.i; tm(); }));
+  const t = TM[tmSel], max = Math.pow(2, t[2]);
+  $("tm_name").textContent = t[0] + " - " + t[2] + " біт";
+  $("tm_txt").textContent = t[5];
+  $("tm_kv").innerHTML = "<span>Стеля</span><b>" + fmt(max - 1) + "</b>" +
+    "<span>Тік 1 мкс: переповнення через</span><b>" + fmtTime(max / 1e6) + "</b>" +
+    "<span>Тактова 84 МГц, PSC = 65535: через</span><b>" + (t[0] === "SysTick" ? "-" : fmtTime(max * 65536 / 84e6)) + "</b>";
+  const fit = t[0] === "SysTick" ? null : max * 65536 / 84e6 >= 1;
+  $("tm_fit").textContent = fit === null ? "Зайнятий HAL" : "Тік 1 Гц: " + (max / 1e6 >= 1 ? "влазить навіть з тіком 1 мкс" : "лише з великим PSC");
+  cls($("tm_fit"), fit === null ? "warn" : max / 1e6 >= 1 ? "ok" : "warn");
+}
+tm();
+
+/* ========== 12. Preload ========== */
+function pl() {
+  const arpe = $("pl_arpe").checked, A0 = 800, A1 = +$("pl_new").value, at = +$("pl_at").value;
+  $("pl_new_o").textContent = A1; $("pl_at_o").textContent = at;
+  // сегменти: [старт у тіках, довжина, верх]
+  const seg = [[0, A0 + 1, A0]];
+  let t = A0 + 1, glitch = false;
+  if (arpe || at <= A1) {
+    // запис у період 2: без preload і CNT <= нового ARR - діє одразу; з preload - з періоду 3
+    if (arpe) seg.push([t, A0 + 1, A0]), (t += A0 + 1);
+    else seg.push([t, A1 + 1, A1, at]), (t += A1 + 1);
+  } else {
+    glitch = true; seg.push([t, at + 1, at, "jump"]); t += at + 1;
+  }
+  for (let k = 0; k < 4; k++) { seg.push([t, A1 + 1, A1]); t += A1 + 1; }
+  const cv = $("pl_cv"), c = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const x0 = 70, y0 = 260, h = 220, win = Math.max(t, 3500), X = (v) => x0 + (v / win) * (W - x0 - 20), Y = (v) => y0 - (v / 1000) * h;
+  c.clearRect(0, 0, W, H);
+  c.strokeStyle = C.line; c.beginPath(); c.moveTo(x0, y0); c.lineTo(W - 20, y0); c.moveTo(x0, y0); c.lineTo(x0, 20); c.stroke();
+  c.font = "15px system-ui"; c.fillStyle = C.muted; c.fillText("0", 50, y0 + 5); c.fillText("1000", 26, Y(1000) + 5);
+  c.lineWidth = 2.5;
+  seg.forEach((sg, i) => {
+    c.strokeStyle = i === 1 ? C.cur : C.accent;
+    c.beginPath(); c.moveTo(X(sg[0]), Y(0)); c.lineTo(X(sg[0] + sg[1] - 1), Y(sg[2])); c.stroke();
+    if (sg[3] === "jump") {
+      c.strokeStyle = C.bad; c.beginPath(); c.moveTo(X(sg[0] + sg[1] - 1), Y(sg[2])); c.lineTo(X(sg[0] + sg[1] - 1) + 30, 18); c.stroke();
+      c.fillStyle = C.bad; c.fillText("CNT > ARR: лічить до 65535, +65 мс", X(sg[0] + sg[1]) + 34, 26);
+    }
+    c.fillStyle = C.ok; const xe = X(sg[0] + sg[1]);
+    c.beginPath(); c.moveTo(xe, y0 + 4); c.lineTo(xe - 6, y0 + 16); c.lineTo(xe + 6, y0 + 16); c.fill();
+  });
+  c.lineWidth = 1;
+  const xw = X(A0 + 1 + at);
+  c.setLineDash([4, 4]); c.strokeStyle = C.cur; c.beginPath(); c.moveTo(xw, 20); c.lineTo(xw, y0); c.stroke(); c.setLineDash([]);
+  c.fillStyle = C.cur; c.fillText("запис ARR = " + A1, xw + 6, 70);
+  const o = $("pl_out");
+  if (glitch) { o.textContent = "Без preload: CNT уже більший за нове ARR - один період розтягнувся до 65 536 тіків. Тік пропущено."; cls(o, "bad"); }
+  else if (arpe) { o.textContent = "З preload: поточний період добігає зі старим ARR, нове діє з наступного. Збоїв немає."; cls(o, "ok"); }
+  else { o.textContent = "Пощастило: CNT ще не дійшов до нового ARR. Посуньте момент запису правіше."; cls(o, "warn"); }
+}
+["pl_arpe", "pl_new", "pl_at"].forEach((id) => ($(id).oninput = pl));
+pl();
+
+/* ========== 13. STM32 CubeMX ========== */
+code($("st_code"), [
+  "/* USER CODE BEGIN PV */",
+  "static volatile uint32_t s_seconds = 0;",
+  "static volatile bool s_tick = false;",
+  "/* USER CODE END PV */",
+  "",
+  "  /* USER CODE BEGIN 2 */",
+  "  __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);  // без «зайвого» першого тіку",
+  "  HAL_TIM_Base_Start_IT(&htim2);                  // без _IT переривань не буде",
+  "  /* USER CODE END 2 */",
+  "",
+  "  while (1) {",
+  "    if (s_tick) {",
+  "      s_tick = false;",
+  "      HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);",
+    "    }",
+  "  }",
+  "",
+  "/* USER CODE BEGIN 4 */",
+  "// Один колбек на всі таймери - перевіряємо, який спрацював.",
+  "// Ланцюжок: TIM2_IRQHandler -> HAL_TIM_IRQHandler -> колбек.",
+  "void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)",
+  "{",
+  "  if (htim->Instance == TIM2) {",
+  "    s_seconds++;",
+  "    s_tick = true;",
+  "  }",
+  "}",
+  "/* USER CODE END 4 */",
+]);
+function stc() {
+  const sys = +$("st_sys").value, apb = +$("st_apb").value, pclk = sys / apb, tclk = apb === 1 ? pclk : pclk * 2;
+  const o = $("st_out");
+  if (pclk > 42) { o.innerHTML = 'PCLK1 = ' + fmt(pclk) + ' МГц - <span class="bad">більше за 42 МГц, максимум APB1 на F401. CubeMX підсвітить червоним.</span>'; return; }
+  o.innerHTML = "PCLK1 = " + fmt(pclk, 1) + " МГц → тактова TIM2 = <b>" + fmt(tclk, 1) + " МГц</b>" +
+    (apb === 1 ? "" : ' <span class="muted">(×2: якщо дільник APB ≠ 1, таймери отримують подвоєну частоту)</span>') +
+    "<br>1 тік = 0,1 мс: PSC = " + String(Math.round(tclk * 100 - 1)) + ", ARR = 9999 → 1 Гц";
+}
+["st_sys", "st_apb"].forEach((id) => ($(id).oninput = stc));
+stc();
+
+
+/* ========== 14. IWDG ========== */
+$("iw_pr").innerHTML = [4, 8, 16, 32, 64, 128, 256].map((d, i) => '<option value="' + i + '"' + (i === 3 ? " selected" : "") + ">" + d + "</option>").join("");
+function iw() {
+  const pr = +$("iw_pr").value, div = 4 << pr, rlr = +$("iw_rlr").value, feed = +$("iw_feed").value;
+  $("iw_rlr_o").textContent = rlr; $("iw_feed_o").textContent = feed + " мс";
+  const t = (f) => div * (rlr + 1) / f * 1000, tmin = t(47000), ttyp = t(32000), tmax = t(17000);
+  $("iw_kv").innerHTML = "<span>LSI 47 кГц (найшвидший)</span><b>" + fmt(tmin, 1) + " мс</b><span>LSI 32 кГц (типовий)</span><b>" + fmt(ttyp, 1) + " мс</b><span>LSI 17 кГц (найповільніший)</span><b>" + fmt(tmax, 1) + " мс</b>";
+  const st = $("iw_st");
+  if (feed >= tmin) { st.textContent = "Ризик: на «швидкому» чипі пес гавкне раніше, ніж цикл його нагодує"; cls(st, "bad"); }
+  else if (feed > tmin / 2) { st.textContent = "Працює, але запас менший за 2×"; cls(st, "warn"); }
+  else { st.textContent = "Запас достатній навіть для найшвидшого LSI"; cls(st, "ok"); }
+  code($("iw_code"), [
+    "// CubeMX: System Core -> IWDG -> Activated",
+    "hiwdg.Instance = IWDG;",
+    "hiwdg.Init.Prescaler = IWDG_PRESCALER_" + div + ";",
+    "hiwdg.Init.Reload = " + rlr + ";   // ≈ " + fmt(ttyp, 0) + " мс при 32 кГц",
+    "",
+    "  /* USER CODE BEGIN 1 */",
+    "  if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST)) {",
+    "    reset_by_watchdog = true;   // показати в UART, LED",
+    "  }",
+    "  __HAL_RCC_CLEAR_RESET_FLAGS();",
+    "  /* USER CODE END 1 */",
+    "",
+    "  /* USER CODE BEGIN 2 */",
+    "  __HAL_DBGMCU_FREEZE_IWDG();   // пауза в дебагері не дає reset",
+    "  /* USER CODE END 2 */",
+    "",
+    "  while (1) {",
+    "    if (do_work() == WORK_OK) {",
+    "      HAL_IWDG_Refresh(&hiwdg);  // лише здоровий цикл",
+    "    }",
+    "  }",
+  ]);
+}
+["iw_pr", "iw_rlr", "iw_feed"].forEach((id) => ($(id).oninput = iw));
+iw();
+
+/* ========== 15. Final clock ========== */
+code($("fc_code"), [
+  "#define TICK_HZ           UINT32_C(1000000)  // 1 тік = 1 мкс",
+  "#define CLOCK_PERIOD_TICK UINT64_C(1000000)  // 1 с",
+  "",
+  "static volatile uint32_t s_seconds = 0;",
+  "static volatile bool s_tick = false;",
+  "",
+  "static bool IRAM_ATTR on_alarm(gptimer_handle_t timer,",
+  "    const gptimer_alarm_event_data_t *edata, void *user_ctx)",
+  "{",
+  "  (void)timer; (void)edata; (void)user_ctx;",
+  "  s_seconds++;   // 32-біт запис атомарний на ESP32-S3",
+  "  s_tick = true;",
+  "  return false;",
+  "}",
+  "",
+  "static void clock_timer_start(void)",
+  "{",
+  "  gptimer_handle_t timer = NULL;",
+  "  const gptimer_config_t cfg = {",
+  "    .clk_src = GPTIMER_CLK_SRC_DEFAULT,",
+  "    .direction = GPTIMER_COUNT_UP,",
+  "    .resolution_hz = TICK_HZ,",
+  "  };",
+  "  ESP_ERROR_CHECK(gptimer_new_timer(&cfg, &timer));",
+  "  const gptimer_event_callbacks_t cbs = { .on_alarm = on_alarm };",
+  "  ESP_ERROR_CHECK(gptimer_register_event_callbacks(timer, &cbs, NULL));",
+  "  const gptimer_alarm_config_t alarm = {",
+  "    .alarm_count = CLOCK_PERIOD_TICK,",
+  "    .reload_count = 0,",
+  "    .flags.auto_reload_on_alarm = true,  // CTC",
+  "  };",
+  "  ESP_ERROR_CHECK(gptimer_set_alarm_action(timer, &alarm));",
+  "  ESP_ERROR_CHECK(gptimer_enable(timer));",
+  "  ESP_ERROR_CHECK(gptimer_start(timer));",
+  "}",
+  "",
+  "void app_main(void)",
+  "{",
+  "  ESP_ERROR_CHECK(esp_task_wdt_add(NULL));",
+  "  clock_timer_start();",
+  "  for (;;) {",
+  "    if (s_tick) {",
+  "      s_tick = false;",
+  "      const uint32_t s = s_seconds;",
+  "      printf(\"%02\" PRIu32 \":%02\" PRIu32 \":%02\" PRIu32 \"\\n\",",
+  "             s / 3600U, (s / 60U) % 60U, s % 60U);",
+  "      esp_task_wdt_reset();",
+  "    }",
+  "    do_heavy_work();   // на точність годинника не впливає",
+  "    vTaskDelay(1);     // дати час задачам IDLE",
+  "  }",
+  "}",
+]);
+const fc = { real: 0, loopSec: 0, loopAcc: 0, timSec: 0, last: 0, lastPrint: -1 };
+function fcReset() { fc.real = 0; fc.loopSec = 0; fc.loopAcc = 0; fc.timSec = 0; fc.lastPrint = -1; $("fc_log").innerHTML = ""; fcShow(); }
+function fcShow() {
+  $("fc_work_o").textContent = $("fc_work").value + " мс";
+  $("fc_real").textContent = hms(fc.real); $("fc_loop").textContent = hms(fc.loopSec); $("fc_tim").textContent = hms(fc.timSec);
+  const d = fc.real - fc.loopSec;
+  $("fc_drift").textContent = "Цикл відстав на " + fmt(Math.max(0, d), 0) + " с · таймер - 0 с";
+  cls($("fc_drift"), d < 1 ? "ok" : d < 60 ? "warn" : "bad");
+}
+function fcLoop(t) {
+  const dt = Math.min(0.1, (t - fc.last) / 1000); fc.last = t;
+  if (isActive("fc_real")) {
+    const sp = +$("fc_spd").value, step = dt * sp, work = +$("fc_work").value / 1000;
+    fc.real += step;
+    fc.timSec = Math.floor(fc.real);
+    fc.loopAcc += step;
+    while (fc.loopAcc >= 1 + work) { fc.loopAcc -= 1 + work; fc.loopSec++; }
+    if (fc.timSec !== fc.lastPrint) { fc.lastPrint = fc.timSec; logTo($("fc_log"), hms(fc.timSec), 6); }
+    fcShow();
+  }
+  requestAnimationFrame(fcLoop);
+}
+$("fc_rst").onclick = fcReset; $("fc_work").oninput = fcShow;
+fcReset(); requestAnimationFrame((t) => { fc.last = t; fcLoop(t); });
+
+/* пробіл на кнопці не повинен її «клацати» замість гортання */
+document.querySelectorAll("button").forEach((b) => b.addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); }));
+$("prev").onclick = () => show(cur - 1);
+$("next").onclick = () => show(cur + 1);
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
