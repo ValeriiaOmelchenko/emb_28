@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мініпроєкт 2 - Поліцейська блималка на двох NE555</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #1a2129; --line: #2c3742; --text: #e6edf3; --muted: #8b98a5;
+    --accent: #4fb3ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --cur: #ffd33d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .slide { display: none; position: absolute; inset: 0 0 48px 0; padding: 32px 56px; overflow: auto; }
+  .slide.active { display: block; }
+  h1 { font-size: 44px; margin: 0 0 12px; font-weight: 600; }
+  h2 { font-size: 30px; margin: 0 0 16px; font-weight: 600; color: var(--accent); }
+  h3 { font-size: 20px; margin: 0 0 8px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+  .mt { margin-top: 16px; }
+  .ctrl { display: grid; grid-template-columns: 190px 1fr 110px; gap: 10px; align-items: center; margin: 8px 0; }
+  .ctrl output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, button { background: #222c36; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #001; border-color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 17px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  table.tight th, table.tight td { padding: 4px 10px; }
+  tr.hl td { background: #1d3347; }
+  .big { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+  .kv b { font-weight: 500; }
+  svg text { fill: var(--text); font: 14px system-ui, sans-serif; }
+  svg text.m { fill: var(--muted); }
+  svg text.s { font-size: 12px; }
+  svg .wire { stroke: #6e7b88; stroke-width: 2; fill: none; }
+  svg .wire.live { stroke: var(--accent); stroke-width: 3; }
+  svg .part { fill: #222c36; stroke: #6e7b88; stroke-width: 2; }
+  svg .blk { fill: #1f2a35; stroke: #4a5866; stroke-width: 2; }
+  svg .arrow { stroke: #6e7b88; stroke-width: 2; fill: none; marker-end: url(#ar); }
+  svg .gnd { fill: none; stroke: #6e7b88; stroke-width: 2; }
+  svg .dio { fill: #6e7b88; }
+  canvas { width: 100%; background: #0b1015; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: #0b1015; border-top: 1px solid var(--line); }
+  nav .progress { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  nav .progress div { height: 100%; background: var(--accent); transition: width .2s; }
+  nav span { color: var(--muted); font-size: 15px; min-width: 70px; text-align: right; }
+  .note { border-left: 3px solid var(--warn); padding: 6px 14px; background: #2a2414; border-radius: 0 6px 6px 0; margin: 12px 0; }
+  .lead { font-size: 22px; color: var(--muted); max-width: 950px; }
+  ul, ol { margin: 6px 0; padding-left: 22px; } li { margin: 4px 0; }
+  code { background: #222c36; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+  .leds { display: grid; grid-template-columns: repeat(4, 34px); gap: 10px; padding: 14px; background: #0b1015;
+    border: 1px solid var(--line); border-radius: 10px; width: max-content; }
+  .ld { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #3a4550; background: #161c22; }
+  .photo { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+</style>
+</head>
+<body>
+
+<!-- 1 Title -->
+<section class="slide">
+  <div style="margin-top:10vh">
+    <p class="muted">Embedded курс · Модуль 2 · Мініпроєкт</p>
+    <h1>Поліцейська блималка на двох NE555</h1>
+    <p class="lead">Паяємо набір K181: два генератори, два діоди для логіки, два транзистори і 24 світлодіоди. Сьогодні розбираємо, як це працює, ще до того, як взяти паяльник.</p>
+    <p class="lead mt">Набір розрахований на 9-16 В, а в нас є лише 5 В з плати живлення. Тому спершу розберемо оригінал, а потім переробимо його під 5 В.</p>
+    <p class="lead mt">Мікроконтролера тут немає. Але все, що ми робили кодом (таймер, логіка «і», ключ на транзисторі), тут зроблено «залізом».</p>
+    <p class="muted mt">← → або пробіл - гортати · F - на весь екран</p>
+  </div>
+</section>
+
+<!-- 2 Overview -->
+<section class="slide">
+  <h2>Що ми паяємо: схема з висоти</h2>
+  <div class="grid" style="grid-template-columns: 1.35fr 1fr">
+    <div>
+      <svg viewBox="0 0 860 330" width="100%">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#6e7b88"/></marker></defs>
+        <rect class="blk" x="10" y="20" width="150" height="70" rx="8"/><text x="22" y="48">Живлення</text><text x="22" y="72" class="m">9-16 В (у нас буде 5 В)</text>
+        <rect class="blk" x="10" y="130" width="170" height="80" rx="8"/><text x="22" y="158">U2 - повільний</text><text x="22" y="182" class="m">≈ 1 Гц: «хто світить»</text>
+        <rect class="blk" x="10" y="235" width="170" height="80" rx="8"/><text x="22" y="263">U1 - швидкий</text><text x="22" y="287" class="m">3-150 Гц, крутилка R1</text>
+        <rect class="blk" x="260" y="160" width="170" height="120" rx="8"/><text x="272" y="190">Логіка на діодах</text><text x="272" y="214" class="m">D1, D2, R3, R4</text><text x="272" y="238" class="m">«і» з двох сигналів</text>
+        <rect class="blk" x="500" y="120" width="130" height="64" rx="8"/><text x="512" y="148">VT2 (NPN)</text><text x="512" y="170" class="m">ключ</text>
+        <rect class="blk" x="500" y="250" width="130" height="64" rx="8"/><text x="512" y="278">VT1 (PNP)</text><text x="512" y="300" class="m">ключ</text>
+        <rect class="blk" x="700" y="110" width="150" height="84" rx="8" style="stroke:#4f8bff"/><text x="712" y="140">12 синіх LED</text><text x="712" y="164" class="m">D3-D14</text>
+        <rect class="blk" x="700" y="240" width="150" height="84" rx="8" style="stroke:#ff5a4a"/><text x="712" y="270">12 червоних LED</text><text x="712" y="294" class="m">D15-D26</text>
+        <path class="arrow" d="M180 170 H220 V200 H258"/>
+        <path class="arrow" d="M180 275 H220 V245 H258"/>
+        <path class="arrow" d="M430 195 H465 V152 H498"/>
+        <path class="arrow" d="M430 245 H465 V282 H498"/>
+        <path class="arrow" d="M630 152 H698"/>
+        <path class="arrow" d="M630 282 H698"/>
+        <path class="arrow" d="M160 55 H775 V108"/>
+        <text x="420" y="48" class="m">+12 В на світлодіоди через R8 і R6</text>
+      </svg>
+      <ol>
+        <li>U2 повільно перемикає: пів секунди «сині», пів секунди «червоні».</li>
+        <li>U1 швидко «чоппить»: поки вибраний блок, він блимає кілька разів.</li>
+        <li>Діоди D1, D2 пропускають сигнал до транзистора, лише коли обидва генератори згодні.</li>
+        <li>Транзистори вмикають цілий блок з 12 світлодіодів.</li>
+      </ol>
+    </div>
+    <div>
+      <a href="IMG_8582.jpg" target="_blank"><img class="photo" src="IMG_8582.jpg" alt="Схема з інструкції набору"></a>
+      <p class="muted" style="margin:6px 0 12px">Оригінальна схема з інструкції (клік - відкрити на весь екран).</p>
+      <table class="tight">
+        <tr><th>Деталь</th><th>Що це</th></tr>
+        <tr><td>U1, U2</td><td>NE555 - таймер</td></tr>
+        <tr><td>VT1</td><td>SS9012 / 9015 - PNP</td></tr>
+        <tr><td>VT2</td><td>SS9013 / 9014 - NPN</td></tr>
+        <tr><td>D1, D2</td><td>1N4148 - звичайний малий діод</td></tr>
+        <tr><td>R1</td><td>50 кОм, підстроювальний</td></tr>
+        <tr><td>R2 / R3-R9</td><td>62-68 кОм / 750 Ом-1 кОм</td></tr>
+        <tr><td>C1 / C2 / C3</td><td>4,7 / 10 / 100 мкФ, 25 В</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 3 NE555 logic -->
+<section class="slide">
+  <h2>NE555: що він робить (без нутрощів)</h2>
+  <div class="grid" style="grid-template-columns: 1.15fr 1fr">
+    <div>
+      <svg viewBox="0 0 640 360" width="100%">
+        <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#4fb3ff"/></marker></defs>
+        <rect class="blk" x="200" y="60" width="240" height="230" rx="10"/>
+        <text x="290" y="84">NE555</text>
+        <path class="wire" d="M260 60 V30"/><text x="215" y="22">8 VCC, 4 RESET</text>
+        <path class="wire" d="M320 290 V318"/><path class="gnd" d="M308 318 H332 L320 330 Z"/><text x="340" y="328">1 GND</text>
+        <path class="wire" d="M40 175 H200"/><text x="30" y="160" style="fill:#ffd33d">2 TRIG + 6 THR</text><text x="30" y="200" class="m s">«дивиться» на напругу</text><text x="30" y="216" class="m s">конденсатора</text>
+        <path class="wire" d="M440 175 H600"/><text x="510" y="160" style="fill:#4fb3ff">3 OUT</text><text x="470" y="200" class="m s">≈ 10,5 В або ≈ 0,1 В</text>
+        <!-- петля гістерезису: вісь X - вхід, вісь Y - вихід -->
+        <path class="wire" d="M225 250 H420 M225 250 V105"/>
+        <text x="380" y="270" class="m s">вхід</text><text x="214" y="100" class="m s">вихід</text>
+        <text x="160" y="124" class="m s">10,5 В</text><text x="168" y="248" class="m s">0,1 В</text>
+        <path d="M232 120 H350" stroke="#4fb3ff" stroke-width="3" fill="none" marker-end="url(#ar3)"/>
+        <path d="M350 120 V240" stroke="#4fb3ff" stroke-width="3" fill="none" marker-end="url(#ar3)"/>
+        <path d="M410 240 H292" stroke="#4fb3ff" stroke-width="3" fill="none" marker-end="url(#ar3)"/>
+        <path d="M292 240 V124" stroke="#4fb3ff" stroke-width="3" fill="none" marker-end="url(#ar3)"/>
+        <text x="280" y="268" class="m s">1/3</text><text x="338" y="268" class="m s">2/3</text>
+      </svg>
+      <p class="muted">Синя петля: поки напруга росте, вихід тримає ≈ 10,5 В аж до 2/3 живлення (8 В). Поки падає, тримає ≈ 0,1 В аж до 1/3 (4 В).</p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Як бойлер з термостатом</h3>
+        <p style="margin-top:0">Нагрів вимикається на 60 °C, а вмикається знову, лише коли вода охолола до 40 °C. Між 40 і 60 бойлер нічого не змінює. NE555 робить те саме з напругою на конденсаторі.</p>
+      </div>
+      <table class="tight mt">
+        <tr><th>Напруга на ніжках 2 і 6</th><th>Вихід 3</th></tr>
+        <tr><td>дійшла до 2/3 живлення (8 В)</td><td>стає ≈ 0,1 В</td></tr>
+        <tr><td>впала до 1/3 живлення (4 В)</td><td>стає ≈ 10,5 В</td></tr>
+        <tr><td>між 4 В і 8 В</td><td>лишається, як був</td></tr>
+      </table>
+      <div class="note">Це той самий тригер Шмітта з 2.6: два пороги і «пам'ять» між ними.</div>
+      <table class="tight mt">
+        <tr><th>Ніжка</th><th>У нашій схемі</th></tr>
+        <tr><td>8 VCC, 4 RESET</td><td>на +12 В (скидання вимкнене)</td></tr>
+        <tr><td>1 GND</td><td>на землю</td></tr>
+        <tr><td>2 TRIG + 6 THR</td><td>разом, на конденсатор (C1 або C2)</td></tr>
+        <tr><td>3 OUT</td><td>заряджає конденсатор через R і керує ключами</td></tr>
+        <tr><td>7 DIS, 5 CONT</td><td>не підключені (у версії на 5 В на CONT буде світлодіод, далі)</td></tr>
+      </table>
+      <p class="muted">Пороги - частки живлення, тому частота майже не залежить від того, 9 В чи 16 В.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 Astable -->
+<section class="slide">
+  <h2>Генератор: вихід сам заряджає свій конденсатор</h2>
+  <div class="grid" style="grid-template-columns: 1.45fr 1fr">
+    <div>
+      <canvas id="as_cv" width="980" height="360"></canvas>
+      <div class="row mt">
+        <button id="as_u1" class="on">U1 (швидкий, C1 = 4,7 мкФ)</button><button id="as_u2">U2 (повільний, C2 = 10 мкФ)</button>
+      </div>
+      <div class="ctrl" id="as_r1row"><label>R1 (крутилка)</label><input type="range" id="as_r1" min="0" max="50" step="1" value="20"><output id="as_r1_o"></output></div>
+      <div class="kv" style="max-width:560px">
+        <span>R (разом) · C</span><b id="as_rc"></b>
+        <span>≈ 10,5 В на виході</span><b id="as_th"></b>
+        <span>≈ 0,1 В на виході</span><b id="as_tl"></b>
+        <span>Частота</span><b id="as_f"></b>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Цикл</h3>
+      <ol style="margin-top:0">
+        <li>Вихід 3 ≈ 10,5 В: конденсатор заряджається через R.</li>
+        <li>Дійшов до 8 В (2/3 живлення) - вихід стає ≈ 0,1 В.</li>
+        <li>Тепер конденсатор розряджається через той самий R у вихід.</li>
+        <li>Впав до 4 В (1/3) - вихід знову ≈ 10,5 В. І так по колу.</li>
+      </ol>
+      <h3 class="mt">Формули (при 12 В)</h3>
+      <p style="margin-top:0">10,5 В: t ≈ 0,96 · R · C<br>0,1 В: t ≈ 0,69 · R · C (= ln 2 · R · C)</p>
+      <p class="muted">Фаза 10,5 В трохи довша: вихід NE555 дає не 12 В, а ≈ 10,5 В, і конденсатор заряджається повільніше, ніж розряджається. Перший імпульс після ввімкнення ще довший: конденсатор стартує з 0 В, а не з 4 В.</p>
+      <div class="note">U1: R = R9 + R1 = 1-51 кОм. R9 стоїть, щоб при R1 = 0 вихід не замкнувся прямо на конденсатор. U2: R = R2 ≈ 65 кОм.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 Diode logic -->
+<section class="slide">
+  <h2>Логіка «і» на двох діодах</h2>
+  <div class="grid" style="grid-template-columns: 1.2fr 1fr">
+    <div>
+      <svg viewBox="0 0 640 360" width="100%">
+        <path class="wire" id="lg_u2" d="M20 50 H460 M140 50 V80 M140 140 V170 M440 50 V80 M440 140 V170"/>
+        <text x="20" y="38">вихід U2</text>
+        <rect class="part" x="130" y="80" width="20" height="60"/><text x="158" y="115">R3</text>
+        <rect class="part" x="430" y="80" width="20" height="60"/><text x="458" y="115">R4</text>
+        <path class="wire" id="lg_a" d="M140 170 H210 M270 170 H330 M140 170 V228"/>
+        <rect class="part" x="210" y="161" width="60" height="18"/><text x="230" y="154" class="m">R5</text>
+        <text x="14" y="200" id="lg_av" style="fill:#ffd33d"></text>
+        <text x="282" y="200">до бази VT2</text><text x="282" y="220" class="m">(сині)</text>
+        <circle cx="140" cy="170" r="4" fill="#6e7b88"/><text x="114" y="166">A</text>
+        <polygon class="dio" points="126,228 154,228 140,252"/><path class="wire" d="M126 252 H154"/><text x="98" y="246">D1</text>
+        <path class="wire" id="lg_u1" d="M20 320 H460 M140 252 V320 M440 320 V262"/>
+        <text x="20" y="346">вихід U1</text>
+        <path class="wire" id="lg_b" d="M440 170 H520 M440 170 V238"/>
+        <circle cx="440" cy="170" r="4" fill="#6e7b88"/><text x="414" y="166">B</text>
+        <text x="456" y="214" id="lg_bv" style="fill:#ffd33d"></text>
+        <polygon class="dio" points="426,262 454,262 440,238"/><path class="wire" d="M426 238 H454"/><text x="462" y="256">D2</text>
+        <text x="526" y="166">до бази VT1</text><text x="526" y="186" class="m">(червоні)</text>
+      </svg>
+      <div class="row">
+        <span>U2:</span><button id="lg_u2_0">0,1 В</button><button id="lg_u2_1">10,5 В</button>
+        <span style="margin-left:20px">U1:</span><button id="lg_u1_0">0,1 В</button><button id="lg_u1_1">10,5 В</button>
+      </div>
+      <p class="big" id="lg_res"></p>
+      <p class="muted" id="lg_hint" style="min-height:52px"></p>
+    </div>
+    <div>
+      <table id="lg_tab">
+        <tr><th>U2</th><th>U1</th><th>A</th><th>B</th><th>Світить</th></tr>
+        <tr><td>10,5 В</td><td>10,5 В</td><td>10,5 В</td><td>10,5 В</td><td style="color:#7fb0ff">сині</td></tr>
+        <tr><td>10,5 В</td><td>0,1 В</td><td>0,8 В (D1)</td><td>10,5 В</td><td>нічого</td></tr>
+        <tr><td>0,1 В</td><td>10,5 В</td><td>0,1 В</td><td>9,8 В (D2)</td><td>нічого</td></tr>
+        <tr><td>0,1 В</td><td>0,1 В</td><td>0,1 В</td><td>0,3 В</td><td style="color:#ff7a6a">червоні</td></tr>
+      </table>
+      <div class="card mt">
+        <h3>Діод як «вето»</h3>
+        <ul style="margin:0">
+          <li>D1: коли на виході U1 0,1 В, він стягує точку A до 0,8 В (0,1 В + 0,7 В на діоді). Сині вимкнені, хоч би що казав U2.</li>
+          <li>D2: коли на виході U1 10,5 В, він піднімає точку B до 9,8 В (10,5 В - 0,7 В на діоді). Червоні вимкнені.</li>
+          <li>Резистори R3, R4 обмежують струм, коли генератори «сперечаються»: ≈ 10 мА, виходу NE555 це легко.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 Keys -->
+<section class="slide">
+  <h2>Два ключі: NPN знизу і PNP-повторювач</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>VT2 (NPN, SS9013) - сині</h3>
+      <svg viewBox="0 0 420 270" width="100%">
+        <text x="250" y="18">+12 В</text>
+        <path class="wire" d="M280 24 V40 M280 80 V100"/>
+        <rect class="part" x="270" y="40" width="20" height="40"/><text x="298" y="66">R8</text>
+        <rect class="blk" x="220" y="100" width="120" height="50" rx="6" style="stroke:#4f8bff"/><text x="232" y="122" class="s">4 ряди × 3</text><text x="232" y="140" class="s">синіх LED</text>
+        <path class="wire" d="M280 150 V180"/>
+        <path class="wire" d="M280 180 L254 198 M254 186 V230 M254 218 L280 236 V250"/>
+        <path class="dio" d="M272 232 L281 237 L274 244 Z"/>
+        <path class="gnd" d="M268 250 H292 L280 262 Z"/>
+        <path class="wire" d="M30 208 H70 M120 208 H254 M180 208 V222 M180 252 V258"/>
+        <rect class="part" x="70" y="199" width="50" height="18"/><text x="80" y="192">R5</text>
+        <rect class="part" x="171" y="222" width="18" height="30"/><text x="140" y="244">R7</text>
+        <path class="gnd" d="M168 258 H192 L180 268 Z"/>
+        <text x="6" y="200">A</text>
+      </svg>
+      <ul style="margin:0">
+        <li>Ключ у нижньому плечі, як на уроці 2.2.</li>
+        <li>R7 між базою і емітером: коли D1 тримає A на 0,8 В, без R7 транзистор трохи відкрився б і сині тьмяно світились би. R5 і R7 ділять 0,8 В навпіл, 0,4 В не відкриває VT2 (треба ≈ 0,6 В).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>VT1 (PNP, SS9012) - червоні</h3>
+      <svg viewBox="0 0 420 270" width="100%">
+        <text x="250" y="18">+12 В</text>
+        <path class="wire" d="M280 24 V40 M280 80 V100"/>
+        <rect class="part" x="270" y="40" width="20" height="40"/><text x="298" y="66">R6</text>
+        <rect class="blk" x="220" y="100" width="120" height="50" rx="6" style="stroke:#ff5a4a"/><text x="232" y="122" class="s">4 ряди × 3</text><text x="232" y="140" class="s">червоних LED</text>
+        <path class="wire" d="M280 150 V180 L254 198 M254 186 V230 M254 218 L280 236 V250"/>
+        <path class="dio" d="M262 191 L256 197 L265 200 Z"/>
+        <path class="gnd" d="M268 250 H292 L280 262 Z"/>
+        <path class="wire" d="M30 208 H254"/>
+        <text x="6" y="200">B</text>
+        <text x="296" y="186" class="m s">емітер (1)</text><text x="296" y="244" class="m s">колектор (3)</text>
+      </svg>
+      <ul style="margin:0">
+        <li>PNP теж знизу, але працює як повторювач: емітер завжди ≈ на 0,7 В вище за базу.</li>
+        <li>B ≈ 0,3 В (0,1 В + падіння на R4) → емітер ≈ 1,0 В → на світлодіоди ≈ 11 В, світять.</li>
+        <li>B ≈ 9,8 В → емітер мав би бути на 10,5 В, на світлодіоди лишається 1,5 В, а трьом червоним треба хоча б ≈ 5,7 В. Струму немає, не світять.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note">Не переплутайте при пайці: SS9012 (PNP) і SS9013 (NPN) в однакових корпусах, різниця лише в написі. Переплутаний транзистор - блок не світить.</div>
+</section>
+
+<!-- 7 Full cycle -->
+<section class="slide">
+  <h2>Увесь цикл разом</h2>
+  <div class="grid" style="grid-template-columns: 1.5fr 1fr">
+    <div>
+      <canvas id="tl_cv" width="1000" height="330"></canvas>
+      <div class="ctrl mt"><label>R1 (крутилка)</label><input type="range" id="tl_r1" min="0" max="50" step="1" value="20"><output id="tl_r1_o"></output></div>
+      <p id="tl_res" class="big"></p>
+      <p class="muted">Діаграма за перші 3 секунди після ввімкнення. Справа - «живі» блоки в реальному часі.</p>
+    </div>
+    <div>
+      <div class="row" style="gap:24px;align-items:flex-start">
+        <div><p class="muted" style="margin:0 0 6px">D3-D14</p><div class="leds" id="led_b"></div></div>
+        <div><p class="muted" style="margin:0 0 6px">D15-D26</p><div class="leds" id="led_r"></div></div>
+      </div>
+      <div class="card mt">
+        <h3>Що покрутити</h3>
+        <ul style="margin:0">
+          <li>R1 = 20 кОм - 3-4 спалахи на блок, класична «мигалка».</li>
+          <li>R1 = 50 кОм - 1-2 повільні спалахи.</li>
+          <li>R1 = 0 - 150 Гц, око вже не бачить блимання: блок просто світить тьмяніше.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 Currents -->
+<section class="slide">
+  <h2>Світлодіоди і струм: куди йдуть 22 мА</h2>
+  <div class="grid" style="grid-template-columns: 1.1fr 1fr">
+    <div>
+      <div class="ctrl"><label>Живлення</label><input type="range" id="cu_v" min="9" max="16" step="0.5" value="12"><output id="cu_v_o"></output></div>
+      <div class="ctrl"><label>R6 = R8</label><input type="range" id="cu_r" min="750" max="1000" step="10" value="1000"><output id="cu_r_o"></output></div>
+      <table class="tight mt">
+        <tr><th></th><th>Коли світить</th><th>На один ряд</th></tr>
+        <tr><td style="color:#7fb0ff">Сині (3 × 3,0 В)</td><td id="cu_b"></td><td id="cu_b1"></td></tr>
+        <tr><td style="color:#ff7a6a">Червоні (3 × 1,9 В)</td><td id="cu_r1"></td><td id="cu_r2"></td></tr>
+      </table>
+      <h3 class="mt">Середній струм від джерела (оцінка)</h3>
+      <table class="tight" id="cu_tab"></table>
+      <p class="muted" style="margin-top:8px">Напруги світлодіодів і струм NE555 - типові значення, реальні деталі мають розкид.</p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Головний споживач - не світлодіоди</h3>
+        <p style="margin-top:0">NE555 - біполярна мікросхема, кожна бере кілька міліампер просто так, навіть без навантаження. Дві штуки з'їдають більше, ніж 24 світлодіоди.</p>
+        <h3>Один резистор на 4 ряди</h3>
+        <p style="margin:0">Чотири ряди світлодіодів увімкнені паралельно через один R8 (або R6). У світлодіодів розкид напруги: ряд з найменшою напругою забирає більше струму і світить яскравіше. Для набору це нормально, але у власній схемі ставимо свій резистор на кожен ряд.</p>
+      </div>
+      <div class="note">Струм ряду тут 1-2 мА, світлодіоди розраховані на 20 мА: блималка світить помітно, але не сліпить. Поставте живлення 9 В: трьом синім послідовно потрібно ≈ 9 В, і сині ледь жевріють. Тому на практиці живимо від 12 В.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 Why not 5 V -->
+<section class="slide">
+  <h2>Чому від 5 В схема «як є» не запрацює</h2>
+  <div class="grid" style="grid-template-columns: 1.2fr 1fr">
+    <div>
+      <div class="ctrl"><label>Живлення</label><input type="range" id="w5_v" min="4.5" max="16" step="0.25" value="5"><output id="w5_v_o"></output></div>
+      <table class="mt" id="w5_tab"></table>
+      <p class="muted" style="margin-top:8px">Вихід NE555 піднімається не до живлення, а на ≈ 1,5 В нижче (datasheet: 3,3 В типово при 5 В і струмі 100 мА). Світлодіод на ніжці 5 опускає поріг до ≈ 2,6 В, і запас стає ≈ 0,9 В (далі).</p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Три проблеми</h3>
+        <ol style="margin:0">
+          <li>Світлодіоди: трьом синім послідовно треба ≈ 9 В, трьом червоним ≈ 5,7 В плюс ключ. Від 5 В струму немає.</li>
+          <li>Генератор: вихід 3 заряджає конденсатор і має дотягнути його до 2/3 живлення. При 5 В це 3,33 В, а вихід NE555 дає ≈ 3,5 В. Запас ≈ 0,2 В, а на холоді і під навантаженням ще менший: один екземпляр блимає, сусідній ні.</li>
+          <li>NE555 розрахована на 4,5-16 В. Від 5 В запас лише 0,5 В: живимо від плати живлення, а не через довгий тонкий USB-кабель.</li>
+        </ol>
+      </div>
+      <div class="note">Без переробки схема працює від адаптера 9-12 В. Ми переробимо її під 5 В тільки деталями з набору: нічого не докупляємо.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 Modification -->
+<section class="slide">
+  <h2>Модифікація під 5 В: що перепаяти</h2>
+  <div class="grid" style="grid-template-columns: 1.25fr 1fr">
+    <div>
+      <table class="tight">
+        <tr><th>Що</th><th>Було (9-16 В)</th><th>Стало (5 В)</th></tr>
+        <tr><td>Ніжка 5 (CONT) U1 і U2</td><td>не підключена</td><td>синій світлодіод з набору: анод на ніжку 5, катод на ніжку 1</td></tr>
+        <tr><td>Кожен ряд синіх</td><td>3 LED послідовно</td><td>1 LED + 2 перемички</td></tr>
+        <tr><td>Кожен ряд червоних</td><td>3 LED послідовно</td><td>1 LED + 2 перемички</td></tr>
+        <tr><td>Резистори R1-R9</td><td>з набору</td><td>без змін</td></tr>
+        <tr><td>Живлення</td><td>9-16 В</td><td>5 В з нашої плати живлення</td></tr>
+      </table>
+      <h3 class="mt">Чому саме так</h3>
+      <ul style="margin:0">
+        <li>Світлодіод на CONT опускає пороги генератора до 2,6 і 1,3 В, і NE555 знову надійно перемикається від 5 В (детально - на наступному слайді).</li>
+        <li>Один світлодіод у ряду: синьому треба ≈ 2,7 В, червоному ≈ 1,8 В, від 5 В лишається запас для резистора.</li>
+        <li>R6 і R8 лишаються 1 кОм (меншого в наборі немає), тому блок бере ≈ 2 мА, по ≈ 0,5 мА на світлодіод. Світить слабше, ніж від 12 В, але в кімнаті видно (яскравіше - 2 ряди на блок, далі).</li>
+      </ul>
+      <div class="card mt">
+        <h3>А чому не всі 12 паралельно?</h3>
+        <ul style="margin:0">
+          <li>Плата не дасть: місця D3-D4-D5 з'єднані доріжками послідовно. Світлодіод на місці D4 стане послідовно з D3, тому там перемичка. Для паралелі треба різати доріжки або паяти проводками.</li>
+          <li>Один резистор на багато світлодіодів: у них різна пряма напруга. Той, у кого вона менша, бере більше струму, гріється, і його напруга падає ще більше. 4 з одного пакета - компроміс, 12 - вже ні.</li>
+          <li>Струм: з 1 кОм блок бере ≈ 2 мА, на 12 світлодіодів це ≈ 0,2 мА на кожен - майже не видно. Правильно - резистор на кожен світлодіод, але це деталі поза набором.</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Ряд світлодіодів: до і після</h3>
+        <svg viewBox="0 0 440 230" width="100%" style="max-height:300px;display:block;margin:0 auto">
+          <text x="40" y="18" class="m">було</text><text x="280" y="18" class="m">стало</text>
+          <path class="wire" d="M70 30 V50 M70 80 V100 M70 130 V150 M70 180 V210"/>
+          <polygon class="dio" points="56,50 84,50 70,78" style="fill:#4f8bff"/><path class="wire" d="M56 80 H84"/>
+          <polygon class="dio" points="56,100 84,100 70,128" style="fill:#4f8bff"/><path class="wire" d="M56 130 H84"/>
+          <polygon class="dio" points="56,150 84,150 70,178" style="fill:#4f8bff"/><path class="wire" d="M56 180 H84"/>
+          <text x="96" y="70" class="s">D3</text><text x="96" y="120" class="s">D4</text><text x="96" y="170" class="s">D5</text>
+          <text x="30" y="226" class="m s">треба ≈ 8-9 В</text>
+          <path class="wire" d="M310 30 V50 M310 80 V210"/>
+          <polygon class="dio" points="296,50 324,50 310,78" style="fill:#4f8bff"/><path class="wire" d="M296 80 H324"/>
+          <path class="wire live" d="M310 100 V128 M310 150 V178"/>
+          <circle cx="310" cy="100" r="4" fill="#4fb3ff"/><circle cx="310" cy="128" r="4" fill="#4fb3ff"/>
+          <circle cx="310" cy="150" r="4" fill="#4fb3ff"/><circle cx="310" cy="178" r="4" fill="#4fb3ff"/>
+          <text x="336" y="70" class="s">D3</text><text x="336" y="118" class="s">перемичка</text><text x="336" y="168" class="s">перемичка</text>
+          <text x="270" y="226" class="m s">треба ≈ 2,7 В</text>
+        </svg>
+        <p class="muted" style="margin:0">Перемичка - обрізок ніжки світлодіода між двома отворами місця D4 (і так само D5). Лишаємо D3, D6, D9, D12 і D15, D18, D21, D24: по 4 світлодіоди на блок. Вони паралельно через один резистор, тому в блок беремо світлодіоди з одного пакета, з близькою напругою.</p>
+      </div>
+      <div class="note">Як підключити світлодіод на CONT - наступний слайд. Нічого не докупляємо: беремо 2 з 8 зайвих синіх світлодіодів.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11b CONT LED -->
+<section class="slide">
+  <h2>Світлодіод на CONT: як підключити</h2>
+  <div class="grid" style="grid-template-columns: 1.15fr 1fr">
+    <div>
+      <svg viewBox="0 0 640 380" width="100%">
+        <text x="40" y="24">зверху (як стоїть на платі)</text>
+        <rect class="blk" x="70" y="60" width="140" height="230" rx="6"/>
+        <path d="M125 60 A15 15 0 0 0 155 60" fill="#11161c" stroke="#4a5866" stroke-width="2"/>
+        <text x="112" y="180">NE555</text>
+        <rect class="part" x="45" y="82" width="25" height="16"/><text x="20" y="95" class="s">1</text>
+        <rect class="part" x="45" y="137" width="25" height="16"/><text x="20" y="150" class="s">2</text>
+        <rect class="part" x="45" y="192" width="25" height="16"/><text x="20" y="205" class="s">3</text>
+        <rect class="part" x="45" y="247" width="25" height="16"/><text x="20" y="260" class="s">4</text>
+        <rect class="part" x="210" y="82" width="25" height="16"/><text x="244" y="95" class="s">8</text>
+        <rect class="part" x="210" y="137" width="25" height="16"/><text x="244" y="150" class="s">7</text>
+        <rect class="part" x="210" y="192" width="25" height="16"/><text x="244" y="205" class="s">6</text>
+        <rect class="part" x="210" y="247" width="25" height="16" style="stroke:#ffd33d"/><text x="244" y="260" class="s" style="fill:#ffd33d">5</text>
+        <text x="40" y="320" class="m s">ключ (виїмка) зверху,</text><text x="40" y="338" class="m s">ніжка 1 зліва від ключа</text>
+
+        <text x="350" y="24">знизу (де паяємо), дзеркально</text>
+        <rect x="400" y="60" width="140" height="230" rx="6" fill="none" stroke="#4a5866" stroke-width="2" stroke-dasharray="6 5"/>
+        <circle cx="385" cy="90" r="9" class="part"/><text x="356" y="95" class="s">8</text>
+        <circle cx="385" cy="145" r="9" class="part"/><text x="356" y="150" class="s">7</text>
+        <circle cx="385" cy="200" r="9" class="part"/><text x="356" y="205" class="s">6</text>
+        <circle cx="385" cy="255" r="9" class="part" style="stroke:#ffd33d"/><text x="356" y="260" class="s" style="fill:#ffd33d">5</text>
+        <circle cx="555" cy="90" r="9" class="part"/><text x="572" y="95" class="s">1</text>
+        <circle cx="555" cy="145" r="9" class="part"/><text x="572" y="150" class="s">2</text>
+        <circle cx="555" cy="200" r="9" class="part"/><text x="572" y="205" class="s">3</text>
+        <circle cx="555" cy="255" r="9" class="part"/><text x="572" y="260" class="s">4</text>
+        <g transform="translate(470 172.5) rotate(-45.9)">
+          <rect x="-104" y="-6" width="80" height="12" rx="5" fill="#ff9f43" opacity="0.45"/>
+          <rect x="24" y="-6" width="80" height="12" rx="5" fill="#ff9f43" opacity="0.45"/>
+          <path d="M-118 0 H-16 M16 0 H118" stroke="#cfd8e0" stroke-width="2.5"/>
+          <polygon points="-16,-16 -16,16 16,0" fill="#4f8bff"/>
+          <path d="M16 -16 V16" stroke="#4f8bff" stroke-width="3"/>
+        </g>
+        <text x="330" y="310" class="s" style="fill:#ffd33d">анод (довга ніжка) → 5</text>
+        <text x="470" y="52" class="s">катод (коротка) → 1</text>
+        <rect x="350" y="333" width="22" height="10" rx="4" fill="#ff9f43" opacity="0.45"/><text x="380" y="343" class="m s">ізоляція на ніжках</text>
+      </svg>
+      <p class="muted" style="margin:4px 0 0">Ніжки 1 і 5 стоять по діагоналі: 1 навпроти 8, 5 навпроти 4. Знизу плати все дзеркально, тож рахуємо ніжки від ключа, а не «звичкою». На кожен таймер (U1 і U2) свій світлодіод.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 520 320" width="100%" style="max-height:420px;display:block;margin:0 auto">
+        <path class="wire" d="M60 30 V300 H500"/>
+        <text x="20" y="44" class="m s">5 В</text><text x="20" y="304" class="m s">0 В</text>
+        <path d="M60 118 H500" stroke="#4fb3ff" stroke-width="2" stroke-dasharray="7 5"/>
+        <text x="370" y="110" style="fill:#4fb3ff" class="s">вихід NE555 ≈ 3,5 В</text>
+        <text x="100" y="30" class="s">без світлодіода</text><text x="310" y="30" class="s">зі світлодіодом</text>
+        <rect x="100" y="118" width="110" height="9" fill="#ff5a4a" opacity="0.6"/>
+        <path d="M100 127 H210" stroke="#ffd33d" stroke-width="3"/><text x="100" y="146" class="s">поріг 3,33 В</text>
+        <path d="M100 213 H210" stroke="#ffd33d" stroke-width="3"/><text x="100" y="232" class="s">поріг 1,67 В</text>
+        <text x="216" y="146" class="s" style="fill:#ff5a4a">запас 0,17 В</text>
+        <rect x="310" y="118" width="110" height="47" fill="#3ccf6e" opacity="0.35"/>
+        <path d="M310 165 H420" stroke="#ffd33d" stroke-width="3"/><text x="310" y="184" class="s">поріг 2,6 В</text>
+        <path d="M310 232 H420" stroke="#ffd33d" stroke-width="3"/><text x="310" y="251" class="s">поріг 1,3 В</text>
+        <text x="426" y="146" class="s" style="fill:#3ccf6e">запас 0,9 В</text>
+      </svg>
+      <div class="card mt">
+        <h3>Що він робить</h3>
+        <ul style="margin:0">
+          <li>Ніжка 5 - це верхній поріг, нижній завжди вдвічі менший. Синій світлодіод тримає на ній ≈ 2,6 В, як стабілітрон.</li>
+          <li>Струм ≈ 0,5 мА дає сам таймер, резистор не потрібен. Світлодіод ледь жевріє - отже таймер живий.</li>
+          <li>Чому синій: червоний дав би поріг ≈ 1,7 В - запас більший, але фази стали б нерівні (≈ 1 : 2), і блоки світили б по-різному.</li>
+        </ul>
+      </div>
+      <div class="note">Перевірка мультиметром, плата увімкнена: між ніжками 5 і 1 має бути ≈ 2,5-2,8 В. Показує ≈ 3,3 В і світлодіод темний - він навпаки або не пропаяний. Показує ≈ 0 В - десь замикання.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 Calc 5 V -->
+<section class="slide">
+  <h2>Розрахунок версії на 5 В</h2>
+  <div class="grid" style="grid-template-columns: 1.1fr 1fr">
+    <div>
+      <div class="ctrl"><label>Живлення</label><input type="range" id="c5_v" min="4.75" max="5.25" step="0.05" value="5"><output id="c5_v_o"></output></div>
+      <div class="ctrl"><label>Рядів на блок</label><select id="c5_n"><option>1</option><option>2</option><option selected>4</option></select><output></output></div>
+      <table class="tight mt" id="c5_tab"></table>
+      <p class="muted" style="margin-top:8px">Сині: I = (U - 2,7 - 0,1) / R8 (0,1 В - на відкритому VT2). Червоні: I = (U - 1,8 - Ue) / R6, Ue ≈ 0,75 В - емітер VT1. R6 = R8 = 1 кОм з набору. Вихід NE555 ≈ U - 1,5 В.</p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Частота майже як від 12 В</h3>
+        <p style="margin-top:0">Пороги 2,6 і 1,3 В, вихід ходить від 0,1 до ≈ 3,5 В. Фаза 3,5 В: t ≈ 0,89 · R · C, фаза 0,1 В: t ≈ 0,73 · R · C. Разом 1,62 · R · C проти 1,66 · R · C від 12 В, тому U1 і далі 3-130 Гц крутилкою R1, U2 ≈ 1 Гц.</p>
+        <h3>Ключі</h3>
+        <p style="margin:0">VT2: база отримує ≈ 0,7 мА ((3,5 - 0,7) / 2 кОм мінус струм через R7), колектору треба ≈ 2 мА. Транзистор відкритий повністю з великим запасом. VT1 як повторювач бере з бази соті частки міліампера.</p>
+      </div>
+      <div class="note">Чесно про межі: світлодіоди на CONT мають розкид напруги, тож частота в різних платах відрізнятиметься на десятки відсотків. А в паузах (U2 вибрав червоні, U1 = 3,5 В) на червоні лишається ≈ 1,5 В: зазвичай темно, але окремі світлодіоди можуть ледь жевріти.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 Soldering -->
+<section class="slide">
+  <h2>Пайка: порядок і перевірки</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>Порядок: від низьких до високих</h3>
+      <ol style="margin:0">
+        <li>Резистори R2-R9 (полярності немає). Версія 5 В: усі резистори як у наборі.</li>
+        <li>Діоди D1, D2: смужка на корпусі = катод, як на малюнку плати.</li>
+        <li>Мікросхеми U1, U2 (NE555): ключ (виїмка або крапка) - як на платі.</li>
+        <li>R1, потім конденсатори C1-C3: довга ніжка «+», смужка на корпусі «-».</li>
+        <li>Транзистори: плоска сторона як на платі, VT1 = 9012, VT2 = 9013.</li>
+        <li>Світлодіоди останніми: довга ніжка - анод. Версія 5 В: по одному в ряду, на місцях двох інших - перемички. Знизу плати - синій світлодіод з ніжки 5 на ніжку 1 кожного таймера.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Перед першим увімкненням</h3>
+      <ul style="margin:0">
+        <li>Подивитись на кожну пайку з лупою: немає перемичок між ніжками мікросхем.</li>
+        <li>Мультиметром: опір між + і - живлення не нуль.</li>
+        <li>Перший раз - лабораторний блок: 5 В, обмеження струму 100 мА. Нормально ≈ 10-15 мА. Далі - наша плата живлення.</li>
+        <li>Струм упирається в обмеження - одразу вимкнути і шукати КЗ.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Не працює - що міряти</h3>
+      <table class="tight" style="font-size:15px">
+        <tr><th>Симптом</th><th>Перевірити</th></tr>
+        <tr><td>Нічого не світить</td><td>живлення на ніжці 8 обох таймерів</td></tr>
+        <tr><td>Не світять лише сині</td><td>VT2 (тип, полярність), D1, ряди D3-D14</td></tr>
+        <tr><td>Не світять лише червоні</td><td>VT1, D2, ряди D15-D26</td></tr>
+        <tr><td>Один ряд темний</td><td>світлодіод навпаки або немає перемички</td></tr>
+        <tr><td>Світить, не блимає</td><td>U2 і C2: напруга на ніжці 3 повільно стрибає? Версія 5 В: чи жевріє світлодіод на ніжці 5 (полярність)?</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="row mt" style="align-items:flex-start;gap:20px">
+    <a href="IMG_8583.jpg" target="_blank" style="width:420px"><img class="photo" src="IMG_8583.jpg" alt="Розташування елементів і перелік"></a>
+    <p class="muted" style="max-width:700px">Схема розташування і перелік деталей з інструкції (клік - відкрити). Плату можна розрізати по пунктиру і рознести сині та червоні блоки на проводах.</p>
+  </div>
+</section>
+
+<!-- 14 Cheat sheet -->
+<section class="slide">
+  <h2>Шпаргалка</h2>
+  <table>
+    <tr><th>Що</th><th>Формула / правило</th><th>У нас</th></tr>
+    <tr><td>Генератор на NE555 через вихід</td><td>10,5 В: t ≈ 0,96 · R · C, 0,1 В: t ≈ 0,69 · R · C (живлення 12 В)</td><td>U1: 3-150 Гц, U2: ≈ 1 Гц</td></tr>
+    <tr><td>Пороги NE555</td><td>1/3 і 2/3 живлення</td><td>4 В і 8 В при 12 В</td></tr>
+    <tr><td>Логіка «і» на діодах</td><td>діод тягне вузол до рівня іншого виходу («вето»)</td><td>D1 для синіх, D2 для червоних</td></tr>
+    <tr><td>Струм світлодіодів</td><td>I = (U - сума U світлодіодів - U ключа) / R</td><td>сині ≈ 3 мА, червоні ≈ 5,5 мА на блок</td></tr>
+    <tr><td>Резистор база-емітер</td><td>тримає ключ закритим, коли на вході «майже нуль»</td><td>R7</td></tr>
+    <tr><td>PNP знизу</td><td>повторювач: емітер = база + 0,7 В</td><td>VT1</td></tr>
+    <tr><td>Живлення 5 В</td><td>NE555 + синій світлодіод на CONT (пороги 2,6 і 1,3 В), 1 світлодіод у ряду</td><td>R6 = R8 = 1 кОм з набору, ≈ 2 мА на блок</td></tr>
+  </table>
+  <p class="muted mt">Джерела: TI «NE555 Precision Timers» datasheet (SLFS022) - пороги, ніжка CONT, діапазон живлення, вихідна напруга; інструкція набору K181; уроки 2.2 (транзисторний ключ), 2.5 (таймери).</p>
+</section>
+
+<nav>
+  <button id="prev">←</button><button id="next">→</button>
+  <div class="progress"><div id="prog"></div></div>
+  <span id="cnt"></span>
+</nav>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 0) => v.toLocaleString("uk-UA", { maximumFractionDigits: d, minimumFractionDigits: d });
+const cls = (el, c) => { el.classList.remove("ok", "warn", "bad"); if (c) el.classList.add(c); };
+const C = { line: "#2c3742", muted: "#8b98a5", text: "#e6edf3", accent: "#4fb3ff", ok: "#3fb950", warn: "#d29922", bad: "#f85149", cur: "#ffd33d", blue: "#4f8bff", red: "#ff5a4a" };
+const live = (id, on) => $(id).classList.toggle("live", !!on);
+
+/* ---------- навігація ---------- */
+const slides = [...document.querySelectorAll(".slide")];
+let cur = 0;
+function show(n) {
+  cur = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle("active", i === cur));
+  $("prog").style.width = ((cur + 1) / slides.length) * 100 + "%";
+  $("cnt").textContent = cur + 1 + " / " + slides.length;
+  history.replaceState(null, "", "#" + (cur + 1));
+}
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT"].includes(document.activeElement.tagName) && e.key.startsWith("Arrow")) return;
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  if (["ArrowLeft", "PageUp"].includes(e.key)) show(cur - 1);
+  if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+document.querySelectorAll("button").forEach((b) => b.addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); }));
+$("prev").onclick = () => show(cur - 1);
+$("next").onclick = () => show(cur + 1);
+
+/* ---------- модель генератора NE555 (вихід 3 -> R -> C, ніжки 2 і 6 на C) ---------- */
+const VCC = 12, VOH = VCC - 1.5, VOL = 0.1;
+const R9 = 1000, C1 = 4.7e-6, R2 = 65000, C2 = 10e-6;
+function makeGen(R, Cap) { return { R, C: Cap, vc: 0, out: 1 }; }
+function stepGen(g, dt) {
+  const k = Math.exp(-dt / (g.R * g.C));
+  if (g.out) { g.vc = VOH + (g.vc - VOH) * k; if (g.vc >= (2 * VCC) / 3) g.out = 0; }
+  else { g.vc = VOL + (g.vc - VOL) * k; if (g.vc <= VCC / 3) g.out = 1; }
+}
+const KH = Math.log((VOH - VCC / 3) / (VOH - (2 * VCC) / 3));
+const KL = Math.log(((2 * VCC) / 3 - VOL) / (VCC / 3 - VOL));
+const timeStr = (t) => (t >= 1 ? fmt(t, 2) + " с" : fmt(t * 1000, t < 0.01 ? 1 : 0) + " мс");
+const freqStr = (f) => fmt(f, f < 10 ? 1 : 0) + " Гц";
+
+function axes(g, W, H, x0, x1, tEnd, nTicks) {
+  g.fillStyle = "#0b1015"; g.fillRect(0, 0, W, H);
+  g.strokeStyle = C.line; g.lineWidth = 1; g.font = "13px system-ui"; g.fillStyle = C.muted;
+  for (let i = 0; i <= nTicks; i++) {
+    const x = x0 + ((x1 - x0) * i) / nTicks;
+    g.beginPath(); g.moveTo(x, 10); g.lineTo(x, H - 24); g.stroke();
+    g.fillText(timeStr((tEnd * i) / nTicks), x - 14, H - 6);
+  }
+}
+
+/* ---------- 4. генератор ---------- */
+let asGen = 1;
+function asDraw() {
+  const r1 = +$("as_r1").value * 1000;
+  $("as_r1_o").textContent = fmt(r1 / 1000) + " кОм";
+  $("as_r1row").style.opacity = asGen === 1 ? 1 : 0.35; $("as_r1").disabled = asGen !== 1;
+  $("as_u1").classList.toggle("on", asGen === 1); $("as_u2").classList.toggle("on", asGen === 2);
+  const R = asGen === 1 ? R9 + r1 : R2, Cap = asGen === 1 ? C1 : C2;
+  const th = KH * R * Cap, tl = KL * R * Cap, T = th + tl;
+  $("as_rc").textContent = fmt(R / 1000, 0) + " кОм · " + fmt(Cap * 1e6, 1) + " мкФ";
+  $("as_th").textContent = timeStr(th); $("as_tl").textContent = timeStr(tl); $("as_f").textContent = freqStr(1 / T);
+  const cv = $("as_cv"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const x0 = 60, x1 = W - 20, tEnd = T * 3.6, N = 3000, dt = tEnd / N;
+  axes(g, W, H, x0, x1, tEnd, 6);
+  const yV = (v) => 200 - (v / VCC) * 170, yOut = (o) => (o ? 250 : 300);
+  g.fillStyle = C.muted; g.font = "13px system-ui";
+  [0, 4, 8, 12].forEach((v) => g.fillText(v + " В", 14, yV(v) + 4));
+  g.fillText("вихід 3", 6, 280);
+  g.strokeStyle = C.warn; g.setLineDash([5, 5]);
+  [VCC / 3, (2 * VCC) / 3].forEach((v) => { g.beginPath(); g.moveTo(x0, yV(v)); g.lineTo(x1, yV(v)); g.stroke(); });
+  g.setLineDash([]); g.fillStyle = C.warn;
+  g.fillText("8 В - вихід стає 0,1 В", x1 - 150, yV(8) - 6); g.fillText("4 В - вихід стає 10,5 В", x1 - 150, yV(4) + 16);
+  const gen = makeGen(R, Cap), cvx = [], ov = [];
+  for (let i = 0; i <= N; i++) { cvx.push(gen.vc); ov.push(gen.out); stepGen(gen, dt); }
+  g.strokeStyle = C.accent; g.lineWidth = 2.5; g.beginPath();
+  cvx.forEach((v, i) => { const x = x0 + ((x1 - x0) * i) / N; i ? g.lineTo(x, yV(v)) : g.moveTo(x, yV(v)); }); g.stroke();
+  g.fillStyle = C.accent; g.fillText("напруга на конденсаторі", x0 + 6, 24);
+  g.strokeStyle = C.ok; g.lineWidth = 2; g.beginPath();
+  ov.forEach((o, i) => { const x = x0 + ((x1 - x0) * i) / N; i ? g.lineTo(x, yOut(o)) : g.moveTo(x, yOut(o)); }); g.stroke();
+}
+$("as_u1").onclick = () => { asGen = 1; asDraw(); };
+$("as_u2").onclick = () => { asGen = 2; asDraw(); };
+$("as_r1").oninput = asDraw;
+asDraw();
+
+/* ---------- 5. логіка на діодах ---------- */
+const lg = { u1: 1, u2: 1 };
+function lgUpdate() {
+  ["0", "1"].forEach((v) => { $("lg_u1_" + v).classList.toggle("on", lg.u1 === +v); $("lg_u2_" + v).classList.toggle("on", lg.u2 === +v); });
+  const u2v = lg.u2 ? VOH : VOL, u1v = lg.u1 ? VOH : VOL;
+  const a = lg.u2 ? (lg.u1 ? VOH : u1v + 0.7) : VOL;
+  const b = lg.u2 ? VOH : (lg.u1 ? u1v - 0.7 : VOL + 0.2); // +0,2 В - падіння на R4 від струму бази VT1
+  live("lg_u2", lg.u2); live("lg_u1", lg.u1); live("lg_a", a > 1.2); live("lg_b", b > 1.2);
+  $("lg_av").textContent = "A = " + fmt(a, 1) + " В"; $("lg_bv").textContent = "B = " + fmt(b, 1) + " В";
+  const blue = lg.u2 && lg.u1, red = !lg.u2 && !lg.u1;
+  const row = lg.u2 ? (lg.u1 ? 1 : 2) : (lg.u1 ? 3 : 4);
+  [...$("lg_tab").rows].forEach((r, i) => r.classList.toggle("hl", i === row));
+  let res, hint;
+  if (blue) { res = "Світять сині"; hint = "Обидва виходи 10,5 В: D1 закритий, A = 10,5 В, VT2 відкритий. B теж 10,5 В, тому VT1 закритий."; }
+  else if (red) { res = "Світять червоні"; hint = "Обидва виходи 0,1 В: R4 тягне B до 0,3 В, D2 закритий, VT1 відкритий. A = 0,1 В, VT2 закритий."; }
+  else if (lg.u2) { res = "Темно"; hint = "U2 вибрав сині (10,5 В), але на U1 0,1 В: D1 відкрився і стягнув A до 0,8 В. Це пауза між спалахами."; }
+  else { res = "Темно"; hint = "U2 вибрав червоні (0,1 В), але на U1 10,5 В: D2 відкрився і підняв B до 9,8 В. Це пауза між спалахами."; }
+  $("lg_res").textContent = res; $("lg_res").style.color = blue ? "#7fb0ff" : red ? "#ff7a6a" : C.muted;
+  $("lg_hint").textContent = hint;
+}
+["0", "1"].forEach((v) => {
+  $("lg_u1_" + v).onclick = () => { lg.u1 = +v; lgUpdate(); };
+  $("lg_u2_" + v).onclick = () => { lg.u2 = +v; lgUpdate(); };
+});
+lgUpdate();
+
+/* ---------- 7. увесь цикл ---------- */
+function mkLeds(id) { const el = $(id); for (let i = 0; i < 12; i++) { const d = document.createElement("div"); d.className = "ld"; el.appendChild(d); } return [...el.children]; }
+const ledB = mkLeds("led_b"), ledR = mkLeds("led_r");
+function setLeds(list, color, bright) {
+  list.forEach((d) => {
+    d.style.background = bright > 0.02 ? color : "#161c22";
+    d.style.opacity = bright > 0.02 ? 0.35 + 0.65 * bright : 1;
+    d.style.boxShadow = bright > 0.02 ? `0 0 ${Math.round(18 * bright)}px ${color}` : "none";
+  });
+}
+function tlDraw() {
+  const r1 = +$("tl_r1").value * 1000;
+  $("tl_r1_o").textContent = fmt(r1 / 1000) + " кОм";
+  const T1 = (KH + KL) * (R9 + r1) * C1, T2 = (KH + KL) * R2 * C2;
+  const fb = (KH * R2 * C2) / T1, fr = (KL * R2 * C2) / T1;
+  $("tl_res").textContent = "U1: " + freqStr(1 / T1) + " · U2: " + freqStr(1 / T2) + (1 / T1 > 40 ? " · блимання вже не видно" : " · спалахів: сині ≈ " + fmt(fb, 0) + ", червоні ≈ " + fmt(fr, 0));
+  const cv = $("tl_cv"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const x0 = 100, x1 = W - 20, tEnd = 3, N = 6000, dt = tEnd / N;
+  axes(g, W, H, x0, x1, tEnd, 6);
+  const lanes = [["U2 вихід", 30, C.text], ["U1 вихід", 95, C.text], ["СИНІ", 160, C.blue], ["ЧЕРВОНІ", 225, C.red]];
+  g.font = "14px system-ui";
+  lanes.forEach(([n, y, c]) => { g.fillStyle = c; g.fillText(n, 8, y + 30); });
+  const a = makeGen(R9 + r1, C1), b = makeGen(R2, C2), tr = [[], [], [], []];
+  for (let i = 0; i <= N; i++) {
+    tr[0].push(b.out); tr[1].push(a.out); tr[2].push(b.out && a.out ? 1 : 0); tr[3].push(!b.out && !a.out ? 1 : 0);
+    stepGen(a, dt); stepGen(b, dt);
+  }
+  tr.forEach((t, k) => {
+    const [, y, c] = lanes[k];
+    g.strokeStyle = c; g.lineWidth = 2; g.beginPath();
+    t.forEach((v, i) => { const x = x0 + ((x1 - x0) * i) / N, yy = y + (v ? 4 : 44); i ? g.lineTo(x, yy) : g.moveTo(x, yy); });
+    g.stroke();
+  });
+}
+$("tl_r1").oninput = () => { tlDraw(); rt.a.R = R9 + +$("tl_r1").value * 1000; };
+tlDraw();
+
+/* живі блоки: модель у реальному часі, яскравість = частка часу «увімкнено» за кадр */
+const rt = { a: makeGen(R9 + 20000, C1), b: makeGen(R2, C2), last: null };
+function rtFrame(ts) {
+  if (rt.last === null) rt.last = ts;
+  let el = Math.min(0.05, (ts - rt.last) / 1000); rt.last = ts;
+  const sub = 0.0002, n = Math.max(1, Math.round(el / sub));
+  let onB = 0, onR = 0;
+  for (let i = 0; i < n; i++) {
+    stepGen(rt.a, el / n); stepGen(rt.b, el / n);
+    if (rt.a.out && rt.b.out) onB++;
+    if (!rt.a.out && !rt.b.out) onR++;
+  }
+  if (cur === 6) { setLeds(ledB, C.blue, onB / n); setLeds(ledR, C.red, onR / n); }
+  requestAnimationFrame(rtFrame);
+}
+requestAnimationFrame(rtFrame);
+
+/* ---------- 8. струм ---------- */
+function cuUpdate() {
+  const v = +$("cu_v").value, r = +$("cu_r").value;
+  $("cu_v_o").textContent = fmt(v, 1) + " В"; $("cu_r_o").textContent = fmt(r) + " Ом";
+  const voh = v - 1.5, ib = Math.max(0, (v - 9.0 - 0.15) / r), ir = Math.max(0, (v - 5.7 - 0.8) / r);
+  const i555 = (3 + 0.7 * (v - 5)) / 1000;
+  const kh = Math.log((voh - v / 3) / (voh - (2 * v) / 3)), dH = kh / (kh + Math.log(2));
+  const iClamp = (voh - 0.7) / r, iBase = (voh - 0.7) / (2 * r);
+  $("cu_b").textContent = fmt(ib * 1000, 1) + " мА"; $("cu_b1").textContent = fmt((ib * 1000) / 4, 1) + " мА";
+  $("cu_r1").textContent = fmt(ir * 1000, 1) + " мА"; $("cu_r2").textContent = fmt((ir * 1000) / 4, 1) + " мА";
+  const rows = [
+    ["Дві NE555 (власне споживання)", 2 * i555],
+    ["Сині (світять ≈ " + fmt(dH * dH * 100) + " % часу)", dH * dH * ib],
+    ["Червоні (світять ≈ " + fmt((1 - dH) * (1 - dH) * 100) + " % часу)", (1 - dH) * (1 - dH) * ir],
+    ["Логіка: D1, D2, R3, R4 і база VT2", 2 * dH * (1 - dH) * iClamp + dH * dH * iBase],
+  ];
+  const tot = rows.reduce((s, x) => s + x[1], 0);
+  $("cu_tab").innerHTML = rows.map(([n, i]) => `<tr><td>${n}</td><td style="text-align:right">${fmt(i * 1000, 1)} мА</td></tr>`).join("") +
+    `<tr><td style="color:#ffd33d">Разом</td><td style="text-align:right;color:#ffd33d">${fmt(tot * 1000, 1)} мА</td></tr>`;
+}
+$("cu_v").oninput = cuUpdate; $("cu_r").oninput = cuUpdate;
+cuUpdate();
+
+/* ---------- 10. чому не 5 В ---------- */
+function w5Update() {
+  const v = +$("w5_v").value; $("w5_v_o").textContent = fmt(v, 2) + " В";
+  const st = (ok, warn) => ok ? ["працює", "ok"] : warn ? ["на межі", "warn"] : ["не працює", "bad"];
+  const mNe = v - 1.5 - (2 * v) / 3, mLed = v - 1.5 - 2.6;
+  const rows = [
+    ["3 сині послідовно", "треба > 9,2 В", st(v >= 10, v >= 9.2)],
+    ["3 червоні послідовно", "треба > 6,5 В", st(v >= 7.5, v >= 6.5)],
+    ["Живлення NE555", "4,5-16 В", st(v >= 5.5, v >= 4.5)],
+    ["Генератор на NE555", "вихід ≈ " + fmt(v - 1.5, 1) + " В, поріг " + fmt((2 * v) / 3, 2) + " В, запас " + fmt(mNe, 2) + " В", st(mNe >= 1, mNe > 0)],
+    ["NE555 + синій світлодіод на CONT", "поріг ≈ 2,6 В, запас " + fmt(mLed, 2) + " В", st(mLed >= 0.5, mLed > 0)],
+    ["1 світлодіод у ряду + R", "синій ≈ 2,7 В, червоний ≈ 1,8 В", st(v >= 4.5)],
+  ];
+  $("w5_tab").innerHTML = "<tr><th>Що</th><th>Умова</th><th>Стан</th></tr>" +
+    rows.map(([a, b, [s, c]]) => `<tr><td>${a}</td><td>${b}</td><td class="${c}">${s}</td></tr>`).join("");
+}
+$("w5_v").oninput = w5Update; w5Update();
+
+/* ---------- 12. розрахунок 5 В ---------- */
+function c5Update() {
+  const v = +$("c5_v").value, n = +$("c5_n").value, r = 1000; $("c5_v_o").textContent = fmt(v, 2) + " В";
+  const voh = v - 1.5, vth = 2.6, vtl = 1.3, vol = 0.1;
+  const kH = Math.log((voh - vtl) / (voh - vth)), kL = Math.log((vth - vol) / (vtl - vol));
+  const fU2 = 1 / ((kH + kL) * R2 * C2), fU1max = 1 / ((kH + kL) * R9 * C1), fU1min = 1 / ((kH + kL) * (R9 + 50e3) * C1);
+  const ib = Math.max(0, (v - 2.7 - 0.1) / r), ir = Math.max(0, (v - 1.8 - 0.75) / r);
+  const pause = v - (voh - 0.65 + 0.6);
+  const total = Math.max(ib, ir) * 1000 + 2 * 3 + 3 + 1;
+  const rows = [
+    ["Сині: весь блок / на світлодіод", fmt(ib * 1000, 1) + " / " + fmt((ib * 1000) / n, 1) + " мА"],
+    ["Червоні: весь блок / на світлодіод", fmt(ir * 1000, 1) + " / " + fmt((ir * 1000) / n, 1) + " мА"],
+    ["Вихід NE555 і запас до порога 2,6 В", fmt(voh, 2) + " В / " + fmt(voh - vth, 2) + " В"],
+    ["U2 / U1 (крутилка R1)", fmt(fU2, 2) + " Гц / " + fmt(fU1min, 1) + "-" + fmt(fU1max, 0) + " Гц"],
+    ["На червоних у паузі", "≈ " + fmt(pause, 1) + " В (світять від ≈ 1,6 В)"],
+    ["Два NE555 (≈ 3 мА кожен), логіка, світлодіоди", "≈ " + fmt(total, 0) + " мА з 400 мА"],
+  ];
+  $("c5_tab").innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td style="text-align:right">${b}</td></tr>`).join("");
+  const perLed = (Math.min(ib, ir) * 1000) / n;
+  $("c5_tab").insertAdjacentHTML("beforeend", `<tr><td colspan="2" class="${perLed < 0.4 ? "warn" : "ok"}">${perLed < 0.4 ? "Тьмяно: лишіть менше рядів на блок." : "Світлодіоди помітно світять, режим дуже легкий."}</td></tr>`);
+}
+$("c5_v").oninput = c5Update; $("c5_n").onchange = c5Update; c5Update();
+
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>

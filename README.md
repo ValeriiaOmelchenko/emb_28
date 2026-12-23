@@ -25,6 +25,7 @@
 | 2.4 | Апаратні переривання та debounce | [Task](2.4/Task.md) | [2_4_Presentation](2.4/2_4_Presentation.html), [stm32/2_4](stm32/2_4/) | - |
 | 2.5 | Таймери, лічильники та дільники | [Task](2.5/Task.md) | [2_5_Presentation](2.5/2_5_Presentation.html) | - |
 | 2.6 | Транзисторні схеми навколо MCU | - | [2_6_Presentation](2.6/2_6_Presentation.html) | - |
+| 2.mini | Мініпроєкт: поліцейська блималка на двох NE555 | - | [2_mini_Presentation](2.mini/2_mini_Presentation.html) | - |
 | 6.1 | RTOS introduction | [Task](6.1/Task.md) | [6_1_Practice](6.1/6_1_Practice/) | [6_1_Reference](6.1/6_1_Reference/) |
 | 6.2 | FreeRTOS: задачі та планувальник | [Task](6.2/Task.md) | [6_2_Practice](6.2/6_2_Practice/), [6_2_SystemView](6.2/6_2_SystemView/) | [6_2_Reference](6.2/6_2_Reference/) |
 | 6.3 | FreeRTOS: черги | [Task](6.3/Task.md) | [6_3_Practice](6.3/6_3_Practice/), [6_3_Practice_Simple](6.3/6_3_Practice_Simple/) | [6_3_Reference](6.3/6_3_Reference/) |
